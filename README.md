@@ -79,3 +79,23 @@ docker compose up --build
 ```
 L'interface est accessible immédiatement sur **`http://localhost:8501`** avec la base PGVector prête et initialisée.
 
+---
+
+## 📸 Aperçu de l'Interface (Captures d'écran)
+
+### 1. Tableau de bord & Assistant Multimodal
+![Dashboard MAINTiDOC Enterprise](docs/screenshots/01_dashboard_accueil.jpg)
+
+### 2. Orchestration Agentique LangChain (ReAct & Trace PGVector)
+![Agent LangChain & Trace PGVector](docs/screenshots/02_agent_langchain_rag.jpg)
+
+### 3. Upload de Photo dans le Chat & Identification CLIP (Image-to-Image)
+![Upload Photo dans le Chat & CLIP](docs/screenshots/03_chat_upload_photo_clip.jpg)
+
+### 4. Recherche Visuelle CLIP (Text-to-Image)
+![Recherche Visuelle CLIP Text-to-Image](docs/screenshots/04_recherche_visuelle_clip.jpg)
+
+### 5. Galerie des Figures & Tableaux Structurés Markdown
+![Galerie des Tableaux Structurés Markdown](docs/screenshots/05_galerie_tableaux_markdown.jpg)
+
+
