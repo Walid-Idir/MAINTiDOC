@@ -297,15 +297,8 @@ class CLIPImageProcessor:
         print(f"[✓] {len(extracted_images)} images enregistrées dans PGVector ('{CLIP_TABLE}') et préparées pour LlamaIndex !")
         return llama_nodes
 
-    def search_images_clip(self, query: str, top_k: int = 3) -> List[Dict[str, Any]]:
-        """
-        Effectue une recherche 'Text-to-Image' zero-shot avec CLIP dans PostgreSQL PGVector.
-        Utilise l'opérateur de distance cosinus (<=>) de PGVector.
-        """
-        # 1. Calcul du vecteur CLIP de la requête
-        query_vector = self.compute_text_query_embedding(query)
-
-        # 2. Requête SQL PGVector par similarité cosinus
+    def _query_clip_pgvector(self, vector: List[float], top_k: int = 3) -> List[Dict[str, Any]]:
+        """Interroge PGVector par distance cosinus (<=>) sur la table CLIP."""
         conn = psycopg2.connect(
             dbname=PG_DB,
             user=PG_USER,
@@ -331,9 +324,25 @@ class CLIPImageProcessor:
         ORDER BY clip_embedding <=> %s::vector
         LIMIT %s;
         """
-        cur.execute(search_sql, (query_vector, query_vector, top_k))
+        cur.execute(search_sql, (vector, vector, top_k))
         results = cur.fetchall()
         cur.close()
         conn.close()
 
         return [dict(r) for r in results]
+
+    def search_images_clip(self, query: str, top_k: int = 3) -> List[Dict[str, Any]]:
+        """
+        Effectue une recherche 'Text-to-Image' zero-shot avec CLIP dans PostgreSQL PGVector.
+        Utilise l'opérateur de distance cosinus (<=>) de PGVector.
+        """
+        query_vector = self.compute_text_query_embedding(query)
+        return self._query_clip_pgvector(query_vector, top_k=top_k)
+
+    def search_by_image(self, image_path: str | Path, top_k: int = 3) -> List[Dict[str, Any]]:
+        """
+        Effectue une recherche 'Image-to-Image' avec CLIP dans PostgreSQL PGVector
+        à partir d'une photo uploadée par l'utilisateur.
+        """
+        image_vector = self.compute_image_embedding(image_path)
+        return self._query_clip_pgvector(image_vector, top_k=top_k)

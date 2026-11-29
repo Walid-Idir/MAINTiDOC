@@ -3,16 +3,17 @@ Interface Utilisateur Professionnelle - PROJET MAINTiDOC Enterprise
 Pipeline RAG Multimodal & Orchestration Agentique avec LangChain, PGVector & CLIP
 """
 
-import sys
+import html
 import os
+import sys
 import time
+import urllib.request
 from pathlib import Path
-from typing import List, Dict, Any, Optional
+from typing import Any, Dict, List
 
 import psycopg2
 from psycopg2.extras import RealDictCursor
 import streamlit as st
-from PIL import Image
 
 # Encodage UTF-8 pour Windows et ajout du dossier local au sys.path
 if hasattr(sys.stdout, "reconfigure"):
@@ -35,6 +36,7 @@ from config import (
     EMBEDDING_MODEL_NAME,
     CLIP_MODEL_NAME,
     PROJECT_DIR,
+    ASSETS_DIR,
     IMAGES_DIR,
     TABLES_DIR,
 )
@@ -55,7 +57,7 @@ st.set_page_config(
 )
 
 # -----------------------------------------------------------------------------
-# Style CSS Professionnel & Thème Moderne
+# Style CSS Professionnel & Thème Industriel Moderne
 # -----------------------------------------------------------------------------
 st.markdown("""
 <style>
@@ -69,142 +71,421 @@ st.markdown("""
         font-family: 'JetBrains Mono', monospace !important;
     }
 
+    /* Ajustement global du conteneur principal */
+    .main .block-container {
+        padding-top: 1.5rem !important;
+        padding-bottom: 3rem !important;
+        max-width: 1320px;
+    }
+
+    /* Sidebar Glass & Clean Spacing */
+    section[data-testid="stSidebar"] {
+        background: linear-gradient(180deg, #0b1120 0%, #0f172a 100%);
+        border-right: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    section[data-testid="stSidebar"] .block-container {
+        padding-top: 1.4rem !important;
+    }
+    .sidebar-brand {
+        background: linear-gradient(135deg, rgba(99, 102, 241, 0.18), rgba(14, 165, 233, 0.10));
+        border: 1px solid rgba(129, 140, 248, 0.28);
+        border-radius: 14px;
+        padding: 14px 16px;
+        margin-bottom: 14px;
+    }
+    .sidebar-brand-title {
+        font-size: 1.15rem;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        color: #f8fafc;
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .sidebar-brand-sub {
+        font-size: 0.78rem;
+        color: #94a3b8;
+        margin-top: 4px;
+        margin-bottom: 0;
+    }
+    .sidebar-section-title {
+        font-size: 0.76rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #818cf8;
+        margin: 14px 0 8px 0;
+    }
+
     /* Hero Banner */
     .hero-container {
-        background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 45%, #1e3a8a 100%);
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        border-radius: 16px;
-        padding: 26px 32px;
+        position: relative;
+        overflow: hidden;
+        background:
+            radial-gradient(circle at 88% 18%, rgba(56, 189, 248, 0.18), transparent 42%),
+            radial-gradient(circle at 12% 85%, rgba(99, 102, 241, 0.22), transparent 48%),
+            linear-gradient(135deg, #0b1120 0%, #17153b 48%, #172554 100%);
+        border: 1px solid rgba(129, 140, 248, 0.28);
+        border-radius: 18px;
+        padding: 26px 30px;
         color: #ffffff;
         margin-bottom: 22px;
-        box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.4), 0 8px 10px -6px rgba(15, 23, 42, 0.3);
+        box-shadow: 0 20px 35px -15px rgba(2, 6, 23, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+    .hero-top-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 10px;
     }
     .hero-badge {
         display: inline-flex;
         align-items: center;
-        gap: 6px;
-        background: rgba(99, 102, 241, 0.25);
-        border: 1px solid rgba(129, 140, 248, 0.4);
-        padding: 4px 12px;
+        gap: 7px;
+        background: rgba(99, 102, 241, 0.22);
+        border: 1px solid rgba(129, 140, 248, 0.42);
+        padding: 5px 13px;
         border-radius: 9999px;
-        font-size: 0.78rem;
+        font-size: 0.74rem;
         font-weight: 700;
-        letter-spacing: 0.05em;
+        letter-spacing: 0.06em;
         text-transform: uppercase;
         color: #c7d2fe;
-        margin-bottom: 12px;
+    }
+    .hero-env-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: rgba(16, 185, 129, 0.14);
+        border: 1px solid rgba(52, 211, 153, 0.35);
+        padding: 4px 12px;
+        border-radius: 9999px;
+        font-size: 0.74rem;
+        font-weight: 600;
+        color: #a7f3d0;
     }
     .hero-title {
-        font-size: 2.1rem;
+        font-size: 2.15rem;
         font-weight: 800;
-        letter-spacing: -0.02em;
+        letter-spacing: -0.03em;
         margin: 0;
-        background: linear-gradient(to right, #ffffff, #e0e7ff, #a5b4fc);
+        line-height: 1.15;
+        background: linear-gradient(95deg, #ffffff 0%, #e0e7ff 55%, #7dd3fc 100%);
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
     }
     .hero-subtitle {
-        font-size: 0.98rem;
+        font-size: 0.96rem;
         color: #cbd5e1;
-        margin-top: 6px;
+        margin-top: 8px;
         margin-bottom: 0;
-        line-height: 1.5;
+        line-height: 1.55;
+        max-width: 860px;
     }
 
     /* KPI Cards */
+    .kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px;
+        margin-top: 20px;
+    }
+    @media (max-width: 900px) {
+        .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
     .kpi-card {
-        background: rgba(255, 255, 255, 0.04);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 12px;
-        padding: 14px 18px;
-        backdrop-filter: blur(6px);
+        background: rgba(15, 23, 42, 0.58);
+        border: 1px solid rgba(148, 163, 184, 0.18);
+        border-top: 3px solid var(--kpi-accent, #6366f1);
+        border-radius: 13px;
+        padding: 15px 18px;
+        backdrop-filter: blur(10px);
+        transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .kpi-card:hover {
+        transform: translateY(-2px);
+        border-color: rgba(165, 180, 252, 0.38);
+        box-shadow: 0 10px 20px -10px rgba(0, 0, 0, 0.6);
     }
     .kpi-value {
-        font-size: 1.6rem;
+        font-size: 1.75rem;
         font-weight: 800;
+        font-variant-numeric: tabular-nums;
         color: #f8fafc;
         margin: 0;
         line-height: 1.1;
     }
     .kpi-label {
-        font-size: 0.75rem;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        color: #94a3b8;
-        margin-top: 4px;
-    }
-
-    /* Badges */
-    .type-chip {
-        display: inline-block;
         font-size: 0.72rem;
         font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #94a3b8;
+        margin-top: 6px;
+    }
+
+    /* Navigation par Onglets */
+    div[data-baseweb="tab-list"] {
+        gap: 8px;
+        background: rgba(15, 23, 42, 0.65);
+        border: 1px solid rgba(148, 163, 184, 0.15);
+        border-radius: 14px;
+        padding: 6px;
+        margin-bottom: 14px;
+    }
+    button[data-baseweb="tab"] {
+        border-radius: 10px !important;
+        padding: 8px 16px !important;
+        font-weight: 600 !important;
+        font-size: 0.88rem !important;
+        color: #94a3b8 !important;
+        transition: all 0.18s ease !important;
+    }
+    button[data-baseweb="tab"]:hover {
+        color: #f8fafc !important;
+        background: rgba(255, 255, 255, 0.05) !important;
+    }
+    button[data-baseweb="tab"][aria-selected="true"] {
+        background: linear-gradient(135deg, rgba(99, 102, 241, 0.28), rgba(59, 130, 246, 0.22)) !important;
+        color: #ffffff !important;
+        border: 1px solid rgba(129, 140, 248, 0.4) !important;
+        box-shadow: 0 4px 12px -4px rgba(99, 102, 241, 0.45);
+    }
+    div[data-baseweb="tab-highlight"] {
+        display: none !important;
+    }
+
+    /* Boutons & Suggestions */
+    div.stButton > button {
+        border-radius: 10px;
+        border: 1px solid rgba(148, 163, 184, 0.22);
+        background: rgba(30, 41, 59, 0.65);
+        color: #e2e8f0;
+        font-weight: 600;
+        font-size: 0.86rem;
+        padding: 0.55rem 0.9rem;
+        transition: all 0.18s ease;
+    }
+    div.stButton > button:hover {
+        border-color: rgba(129, 140, 248, 0.6);
+        background: rgba(51, 65, 85, 0.85);
+        color: #ffffff;
+        transform: translateY(-1px);
+    }
+    div.stButton > button[kind="primary"] {
+        background: linear-gradient(135deg, #4f46e5 0%, #2563eb 100%) !important;
+        border: 1px solid rgba(165, 180, 252, 0.35) !important;
+        color: #ffffff !important;
+        box-shadow: 0 6px 16px -4px rgba(79, 70, 229, 0.5);
+    }
+    div.stButton > button[kind="primary"]:hover {
+        background: linear-gradient(135deg, #4338ca 0%, #1d4ed8 100%) !important;
+        box-shadow: 0 8px 20px -4px rgba(79, 70, 229, 0.65);
+    }
+
+    /* Messages de Chat */
+    div[data-testid="stChatMessage"] {
+        background: rgba(15, 23, 42, 0.52);
+        border: 1px solid rgba(148, 163, 184, 0.14);
+        border-radius: 14px;
+        padding: 14px 18px;
+        margin-bottom: 12px;
+    }
+
+    /* Badges de Type (Dark-Mode Native) */
+    .type-chip {
+        display: inline-block;
+        font-size: 0.70rem;
+        font-weight: 700;
         padding: 3px 9px;
-        border-radius: 6px;
-        letter-spacing: 0.03em;
+        border-radius: 9999px;
+        letter-spacing: 0.04em;
         text-transform: uppercase;
     }
-    .chip-text { background: #dbeafe; color: #1e40af; border: 1px solid #bfdbfe; }
-    .chip-table { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
-    .chip-image { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+    .chip-text { background: rgba(59, 130, 246, 0.18); color: #93c5fd; border: 1px solid rgba(96, 165, 250, 0.35); }
+    .chip-table { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.35); }
+    .chip-image { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border: 1px solid rgba(251, 191, 36, 0.35); }
 
-    /* Service Status Card */
-    .status-card {
-        background: #f8fafc;
-        border: 1px solid #e2e8f0;
-        border-radius: 10px;
-        padding: 10px 14px;
-        margin-bottom: 8px;
+    /* Service Status Card (Dark Glass) */
+    .status-panel {
+        background: rgba(15, 23, 42, 0.65);
+        border: 1px solid rgba(148, 163, 184, 0.16);
+        border-radius: 12px;
+        padding: 10px 13px;
+    }
+    .status-row {
         display: flex;
         align-items: center;
         justify-content: space-between;
+        padding: 5px 0;
+        font-size: 0.82rem;
+        color: #cbd5e1;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+    }
+    .status-row:last-child {
+        border-bottom: none;
+    }
+    .status-state-ok {
+        color: #34d399;
+        font-weight: 600;
+        font-size: 0.76rem;
+    }
+    .status-state-err {
+        color: #f87171;
+        font-weight: 600;
+        font-size: 0.76rem;
     }
     .pulse-dot {
-        width: 9px;
-        height: 9px;
+        width: 8px;
+        height: 8px;
         background-color: #10b981;
         border-radius: 50%;
         box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
         animation: pulse 2s infinite;
         display: inline-block;
-        margin-right: 6px;
+        margin-right: 7px;
+    }
+    .pulse-dot-err {
+        width: 8px;
+        height: 8px;
+        background-color: #ef4444;
+        border-radius: 50%;
+        display: inline-block;
+        margin-right: 7px;
     }
     @keyframes pulse {
         0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
-        70% { transform: scale(1); box-shadow: 0 0 0 7px rgba(16, 185, 129, 0); }
+        70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
         100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
     }
 
-    /* Agent Thought Step */
-    .agent-step {
-        background: #f1f5f9;
-        border-left: 4px solid #4f46e5;
-        border-radius: 0 8px 8px 0;
-        padding: 10px 14px;
-        margin-bottom: 10px;
+    /* Agent Thought Step (Dark Glass) */
+    .agent-step-card {
+        background: rgba(15, 23, 42, 0.72);
+        border: 1px solid rgba(148, 163, 184, 0.16);
+        border-left: 3px solid #6366f1;
+        border-radius: 10px;
+        padding: 12px 15px;
+        margin-bottom: 12px;
+    }
+    .agent-step-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 8px;
+    }
+    .agent-step-title {
+        font-weight: 700;
+        font-size: 0.88rem;
+        color: #f1f5f9;
     }
     .agent-tool-tag {
-        background: #e0e7ff;
-        color: #3730a3;
-        font-weight: 700;
-        font-size: 0.75rem;
-        padding: 2px 7px;
-        border-radius: 4px;
+        background: rgba(99, 102, 241, 0.22);
+        border: 1px solid rgba(129, 140, 248, 0.42);
+        color: #c7d2fe;
+        font-family: 'JetBrains Mono', monospace;
+        font-weight: 600;
+        font-size: 0.74rem;
+        padding: 3px 9px;
+        border-radius: 6px;
+    }
+    .agent-args-line {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.76rem;
+        color: #7dd3fc;
+        background: rgba(2, 6, 23, 0.45);
+        border: 1px solid rgba(56, 189, 248, 0.18);
+        border-radius: 6px;
+        padding: 6px 10px;
+        margin-bottom: 8px;
+        word-break: break-word;
+    }
+    .agent-obs-box {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.78rem;
+        line-height: 1.5;
+        color: #cbd5e1;
+        background: rgba(2, 6, 23, 0.62);
+        border: 1px solid rgba(148, 163, 184, 0.15);
+        border-radius: 8px;
+        padding: 10px 12px;
+        max-height: 220px;
+        overflow-y: auto;
+        white-space: pre-wrap;
+        word-break: break-word;
     }
 
-    /* Image Card */
+    /* Source Card & Image Card (Dark Glass) */
+    .source-card-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 8px 12px;
+        background: rgba(30, 41, 59, 0.55);
+        border: 1px solid rgba(148, 163, 184, 0.16);
+        border-radius: 10px;
+        margin-bottom: 8px;
+    }
+    .score-pill {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.74rem;
+        font-weight: 600;
+        color: #a7f3d0;
+        background: rgba(16, 185, 129, 0.15);
+        border: 1px solid rgba(52, 211, 153, 0.3);
+        padding: 2px 8px;
+        border-radius: 9999px;
+    }
     .img-result-card {
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 12px;
+        background: rgba(15, 23, 42, 0.65);
+        border: 1px solid rgba(148, 163, 184, 0.18);
+        border-radius: 14px;
         padding: 14px;
-        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-        transition: transform 0.2s ease, box-shadow 0.2s ease;
+        margin-bottom: 12px;
+        box-shadow: 0 8px 16px -8px rgba(0, 0, 0, 0.55);
+        transition: transform 0.2s ease, border-color 0.2s ease;
     }
     .img-result-card:hover {
         transform: translateY(-2px);
-        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        border-color: rgba(129, 140, 248, 0.45);
+    }
+
+    /* Monitoring Cards */
+    .monitor-card {
+        background: rgba(15, 23, 42, 0.62);
+        border: 1px solid rgba(148, 163, 184, 0.16);
+        border-radius: 14px;
+        padding: 16px 18px;
+        margin-bottom: 12px;
+    }
+    .monitor-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 8px 0;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+        font-size: 0.88rem;
+        color: #e2e8f0;
+    }
+    .monitor-row:last-child {
+        border-bottom: none;
+    }
+    .monitor-badge {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: #c7d2fe;
+        background: rgba(99, 102, 241, 0.2);
+        border: 1px solid rgba(129, 140, 248, 0.32);
+        padding: 2px 10px;
+        border-radius: 9999px;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -227,6 +508,16 @@ def get_clip_processor():
 def get_agentic_orchestrator():
     from agentic_rag import AgenticRAGOrchestrator
     return AgenticRAGOrchestrator()
+
+
+def check_ollama_online() -> bool:
+    """Vérifie rapidement si le serveur Ollama local répond."""
+    try:
+        req = urllib.request.Request(f"{OLLAMA_BASE_URL.rstrip('/')}/api/tags")
+        with urllib.request.urlopen(req, timeout=0.6) as resp:
+            return resp.status == 200
+    except Exception:
+        return False
 
 
 def get_pgvector_stats():
@@ -278,6 +569,130 @@ def get_pgvector_stats():
     return stats
 
 
+def render_agent_trace(trace: List[Dict[str, Any]], action_count: int, expanded: bool = False):
+    """Affiche proprement la trace de raisonnement ReAct / appels d'outils."""
+    if not trace:
+        return
+    with st.expander(f"🛠️ Trace du Raisonnement Agentique ({action_count} actions d'outils)", expanded=expanded):
+        for step in trace:
+            step_num = html.escape(str(step.get("step", "?")))
+            action = html.escape(str(step.get("action", "tool")))
+            args = html.escape(str(step.get("args", "{}")))
+            obs_raw = str(step.get("observation", ""))
+            obs_preview = obs_raw[:1200] + ("\n... [tronqué]" if len(obs_raw) > 1200 else "")
+            obs_escaped = html.escape(obs_preview)
+
+            st.markdown(f"""
+            <div class="agent-step-card">
+                <div class="agent-step-header">
+                    <span class="agent-step-title">Étape {step_num}</span>
+                    <span class="agent-tool-tag">OUTIL : {action}</span>
+                </div>
+                <div class="agent-args-line">args → {args}</div>
+                <div class="agent-obs-box">{obs_escaped}</div>
+            </div>
+            """, unsafe_allow_html=True)
+
+
+def render_sources_cards(sources: List[Dict[str, Any]], expanded: bool = False):
+    """Affiche les sources documentaires PGVector dans un format structuré."""
+    if not sources:
+        return
+    with st.expander(f"📚 {len(sources)} sources documentaires retrouvées (PGVector)", expanded=expanded):
+        for src in sources:
+            src_type = str(src.get("type", "TEXT")).upper()
+            chip_class = f"chip-{src_type.lower()}"
+            file_name = html.escape(str(src.get("file", "Document")))
+            page = html.escape(str(src.get("page", "?")))
+            score = float(src.get("score", 0.0))
+
+            st.markdown(
+                f"""
+                <div class="source-card-header">
+                    <div>
+                        <span class="type-chip {chip_class}">{html.escape(src_type)}</span>
+                        <span style="margin-left:8px; font-weight:700; color:#f1f5f9;">Page {page}</span>
+                        <span style="margin-left:6px; color:#94a3b8; font-size:0.84rem;">• {file_name}</span>
+                    </div>
+                    <span class="score-pill">Similarité : {score:.4f}</span>
+                </div>
+                """,
+                unsafe_allow_html=True
+            )
+            if src.get("caption"):
+                st.caption(f"📌 {src['caption']}")
+
+            meta = src.get("metadata", {})
+            asset_path = meta.get("asset_path")
+
+            if src_type == "IMAGE" and asset_path and os.path.exists(asset_path):
+                col_img, col_txt = st.columns([1, 2])
+                with col_img:
+                    st.image(asset_path, caption=meta.get("image_filename", "Figure"), use_container_width=True)
+                with col_txt:
+                    st.markdown(f"**Tags visuels CLIP :** `{meta.get('visual_tags', 'N/A')}`")
+                    st.markdown(f"**Description contextuelle :**\n{meta.get('generated_description', src.get('text', ''))}")
+            elif src_type == "TABLE":
+                st.markdown(src.get("text", src.get("text_snippet", "")))
+            else:
+                st.markdown(f"> {src.get('text', src.get('text_snippet', ''))}")
+
+
+def analyze_chat_image(uploaded_file) -> Dict[str, Any]:
+    """Sauvegarde la photo envoyée dans le chat et lance l'analyse CLIP + recherche Image-to-Image."""
+    upload_dir = ASSETS_DIR / "chat_uploads"
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    safe_name = f"{int(time.time() * 1000)}_{Path(uploaded_file.name).name}"
+    saved_path = upload_dir / safe_name
+    with open(saved_path, "wb") as f:
+        f.write(uploaded_file.getbuffer())
+
+    clip_proc = get_clip_processor()
+    tags = clip_proc.classify_visual_tags(saved_path, top_k=2)
+    matches = clip_proc.search_by_image(saved_path, top_k=2)
+    return {
+        "image_path": str(saved_path),
+        "tags": tags,
+        "matches": matches,
+    }
+
+
+def render_visual_matches(visual_info: Dict[str, Any], expanded: bool = False):
+    """Affiche les résultats d'analyse CLIP (tags zero-shot + schémas similaires)."""
+    if not visual_info:
+        return
+    matches = visual_info.get("matches", [])
+    tags = visual_info.get("tags", [])
+    with st.expander(f"🖼️ Analyse Visuelle CLIP & {len(matches)} schéma(s) similaire(s)", expanded=expanded):
+        if tags:
+            st.markdown("**Concepts détectés (CLIP Zero-Shot) :** " + " • ".join(f"`{t}`" for t in tags))
+        if not matches:
+            st.info("Aucun schéma similaire trouvé dans `image_clip_embeddings`.")
+            return
+        cols = st.columns(len(matches))
+        for idx, res in enumerate(matches):
+            with cols[idx]:
+                st.markdown(
+                    f"""
+                    <div class="img-result-card">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                            <span style="font-weight:700; color:#f8fafc;">Correspondance #{idx + 1}</span>
+                            <span class="score-pill">CLIP : {res['similarity_score']:.4f}</span>
+                        </div>
+                        <div style="font-size:0.82rem; color:#94a3b8;">
+                            📄 {html.escape(str(res['source_file']))} • Page {res['page_number']}
+                        </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+                img_path = res.get("image_path")
+                if img_path and os.path.exists(img_path):
+                    st.image(img_path, use_container_width=True)
+                if res.get("caption"):
+                    st.caption(f"📌 {res['caption']}")
+
+
 def process_uploaded_pdf(pdf_path: Path):
     """Exécute l'extraction multimodale et l'indexation PGVector en temps réel."""
     status = st.status(f"⚙️ Indexation de '{pdf_path.name}' en cours...", expanded=True)
@@ -316,14 +731,25 @@ def process_uploaded_pdf(pdf_path: Path):
 
 
 # -----------------------------------------------------------------------------
+# État Temps Réel des Services
+# -----------------------------------------------------------------------------
+stats = get_pgvector_stats()
+pg_online = "error" not in stats
+ollama_online = check_ollama_online()
+
+
+# -----------------------------------------------------------------------------
 # Barre Latérale (Sidebar Professionnelle)
 # -----------------------------------------------------------------------------
 with st.sidebar:
-    st.markdown("### ⚡ MAINTiDOC Enterprise")
-    st.caption("Plateforme d'Intelligence Technique Industrielle")
+    st.markdown("""
+    <div class="sidebar-brand">
+        <div class="sidebar-brand-title">⚡ MAINTiDOC Enterprise</div>
+        <p class="sidebar-brand-sub">Plateforme d'Intelligence Technique Industrielle</p>
+    </div>
+    """, unsafe_allow_html=True)
 
-    st.markdown("---")
-    st.markdown("#### 📥 Chargement de Document")
+    st.markdown('<div class="sidebar-section-title">📥 Chargement de Document</div>', unsafe_allow_html=True)
     uploaded_file = st.file_uploader(
         "Importer un nouveau manuel technique (PDF)",
         type=["pdf"],
@@ -354,8 +780,7 @@ with st.sidebar:
         else:
             st.warning("Veuillez sélectionner ou importer un document PDF.")
 
-    st.markdown("---")
-    st.markdown("#### ⚙️ Configuration du RAG")
+    st.markdown('<div class="sidebar-section-title">⚙️ Configuration du RAG</div>', unsafe_allow_html=True)
     rag_mode = st.radio(
         "Mode d'Orchestration :",
         options=[
@@ -378,14 +803,39 @@ with st.sidebar:
         }.get(x, x)
     )
 
-    st.markdown("---")
-    st.markdown("#### 🟢 État des Services Locaux")
-    st.markdown("""
-    <div style="font-size: 0.85rem; line-height: 1.8;">
-        <div><span class="pulse-dot"></span><b>PostgreSQL 16</b> (PGVector) : Connecté</div>
-        <div><span class="pulse-dot"></span><b>LLM Qwen 2.5</b> (Ollama 1.5B) : Actif</div>
-        <div><span class="pulse-dot"></span><b>CLIP ViT-B/32</b> (512D) : Opérationnel</div>
-        <div><span class="pulse-dot"></span><b>BGE Embeddings</b> (384D) : Prêt</div>
+    if st.session_state.get("messages"):
+        st.markdown("")
+        if st.button("🗑️ Effacer la conversation", use_container_width=True):
+            st.session_state.messages = []
+            st.rerun()
+
+    st.markdown('<div class="sidebar-section-title">🟢 État des Services Locaux</div>', unsafe_allow_html=True)
+    pg_dot = "pulse-dot" if pg_online else "pulse-dot-err"
+    pg_cls = "status-state-ok" if pg_online else "status-state-err"
+    pg_lbl = "Connecté" if pg_online else "Hors ligne"
+
+    ol_dot = "pulse-dot" if ollama_online else "pulse-dot-err"
+    ol_cls = "status-state-ok" if ollama_online else "status-state-err"
+    ol_lbl = "Actif" if ollama_online else "Inactif"
+
+    st.markdown(f"""
+    <div class="status-panel">
+        <div class="status-row">
+            <span><span class="{pg_dot}"></span><b>PostgreSQL 16</b> (PGVector)</span>
+            <span class="{pg_cls}">{pg_lbl}</span>
+        </div>
+        <div class="status-row">
+            <span><span class="{ol_dot}"></span><b>LLM {html.escape(OLLAMA_MODEL)}</b> (Ollama)</span>
+            <span class="{ol_cls}">{ol_lbl}</span>
+        </div>
+        <div class="status-row">
+            <span><span class="pulse-dot"></span><b>CLIP ViT-B/32</b> (512D)</span>
+            <span class="status-state-ok">Prêt</span>
+        </div>
+        <div class="status-row">
+            <span><span class="pulse-dot"></span><b>BGE Small</b> (384D)</span>
+            <span class="status-state-ok">Prêt</span>
+        </div>
     </div>
     """, unsafe_allow_html=True)
 
@@ -393,34 +843,38 @@ with st.sidebar:
 # -----------------------------------------------------------------------------
 # En-tête Hero & Ruban de Métriques
 # -----------------------------------------------------------------------------
-stats = get_pgvector_stats()
 total_vecs = stats.get("total", 0)
 clip_vecs = stats.get("clip_total", 0)
 num_docs = len(stats.get("documents", []))
 tables_count = stats.get("by_type", {}).get("table", 0)
 
+env_label = "Système Local Opérationnel" if (pg_online and ollama_online) else "Mode Dégradé (Vérifier Services)"
+
 st.markdown(f"""
 <div class="hero-container">
-    <div class="hero-badge">⚡ Architecture Multi-Modale & LangChain Agentic RAG</div>
+    <div class="hero-top-row">
+        <div class="hero-badge">⚡ Architecture Multi-Modale &amp; LangChain Agentic RAG</div>
+        <div class="hero-env-pill">● {env_label}</div>
+    </div>
     <h1 class="hero-title">MAINTiDOC Enterprise</h1>
     <p class="hero-subtitle">
         Plateforme d'intelligence documentaire industrielle : interrogation augmentée (RAG),
         compréhension de tableaux de maintenance et recherche visuelle zero-shot (CLIP).
     </p>
-    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 20px;">
-        <div class="kpi-card">
+    <div class="kpi-grid">
+        <div class="kpi-card" style="--kpi-accent: #6366f1;">
             <div class="kpi-value">{num_docs}</div>
             <div class="kpi-label">Documents Indexés</div>
         </div>
-        <div class="kpi-card">
+        <div class="kpi-card" style="--kpi-accent: #06b6d4;">
             <div class="kpi-value">{total_vecs}</div>
             <div class="kpi-label">Fragments Vectorisés (PGVector)</div>
         </div>
-        <div class="kpi-card">
+        <div class="kpi-card" style="--kpi-accent: #10b981;">
             <div class="kpi-value">{tables_count}</div>
             <div class="kpi-label">Tableaux Techniques</div>
         </div>
-        <div class="kpi-card">
+        <div class="kpi-card" style="--kpi-accent: #f59e0b;">
             <div class="kpi-value">{clip_vecs}</div>
             <div class="kpi-label">Schémas Vectorisés (CLIP)</div>
         </div>
@@ -444,7 +898,7 @@ tab_agent, tab_clip, tab_explorer, tab_monitoring = st.tabs([
 # Onglet 1 : Assistant Intelligent & Q&A
 # =============================================================================
 with tab_agent:
-    st.markdown("##### 💡 Suggestions de questions techniques :")
+    st.markdown("##### 💡 Suggestions de questions techniques")
     col_q1, col_q2, col_q3 = st.columns(3)
     sample_q = None
     with col_q1:
@@ -461,148 +915,136 @@ with tab_agent:
     if "messages" not in st.session_state:
         st.session_state.messages = []
 
-    # Affichage des échanges
-    for msg in st.session_state.messages:
-        with st.chat_message(msg["role"]):
-            # Si le message contient la trace de l'agent
-            if msg.get("agentic") and msg.get("trace"):
-                with st.expander(f"🛠️ Trace du Raisonnement Agentique ({len(msg['trace'])} étapes)", expanded=False):
-                    for step in msg["trace"]:
-                        st.markdown(f"**Étape {step['step']} : Action `{step['action']}`**")
-                        st.caption(f"Arguments d'appel : `{step['args']}`")
-                        st.markdown("**Observation PGVector :**")
-                        st.code(step["observation"][:500] + ("..." if len(step["observation"]) > 500 else ""), language="markdown")
-                        st.markdown("---")
+    # Conteneur dédié aux échanges pour garantir que la barre de saisie reste en bas
+    chat_container = st.container()
 
-            st.markdown(msg["content"])
+    with chat_container:
+        if not st.session_state.messages:
+            st.info(
+                "👋 Posez une question, joignez une photo (trombone 📎) ou cliquez sur une suggestion "
+                "pour interroger vos manuels techniques (texte, tableaux et schémas)."
+            )
+        for msg in st.session_state.messages:
+            with st.chat_message(msg["role"]):
+                if msg.get("image_path") and os.path.exists(msg["image_path"]):
+                    st.image(msg["image_path"], width=320)
 
-            # Sources documentaires citées
-            if "sources" in msg and msg["sources"]:
-                with st.expander(f"📚 {len(msg['sources'])} sources documentaires retrouvées"):
-                    for src in msg["sources"]:
-                        chip_class = f"chip-{src['type'].lower()}"
-                        st.markdown(
-                            f"<span class='type-chip {chip_class}'>{src['type']}</span> "
-                            f"**Page {src['page']}** • Score similarité : `{src['score']:.4f}` • *{src['file']}*",
-                            unsafe_allow_html=True
-                        )
-                        if src.get("caption"):
-                            st.caption(f"📌 {src['caption']}")
+                if msg.get("visual_info"):
+                    render_visual_matches(msg["visual_info"], expanded=False)
 
-                        meta = src.get("metadata", {})
-                        asset_path = meta.get("asset_path")
+                if msg.get("agentic") and msg.get("trace"):
+                    tools_count = len(msg.get("tools") or msg["trace"])
+                    render_agent_trace(msg["trace"], tools_count, expanded=False)
 
-                        if src["type"] == "IMAGE" and asset_path and os.path.exists(asset_path):
-                            col_img, col_txt = st.columns([1, 2])
-                            with col_img:
-                                st.image(asset_path, caption=meta.get("image_filename", "Figure"), use_container_width=True)
-                            with col_txt:
-                                st.markdown(f"**Tags visuels CLIP :** `{meta.get('visual_tags', 'N/A')}`")
-                                st.markdown(f"**Description contextuelle :**\n{meta.get('generated_description', src.get('text', ''))}")
-                        elif src["type"] == "TABLE":
-                            st.markdown(src.get("text", src.get("text_snippet", "")))
-                        else:
-                            st.markdown(f"> {src.get('text', src.get('text_snippet', ''))}")
-                        st.markdown("---")
+                st.markdown(msg["content"])
 
-    # Champ de saisie
-    user_query = st.chat_input("Posez votre question technique sur la documentation indexée...")
+                if msg.get("sources"):
+                    render_sources_cards(msg["sources"], expanded=False)
+
+    # Champ de saisie positionné en bas sous les messages (texte + photo)
+    chat_submission = st.chat_input(
+        "Posez votre question technique ou joignez une photo...",
+        accept_file=True,
+        file_type=["png", "jpg", "jpeg", "webp"],
+    )
+
+    user_text = ""
+    uploaded_photos = []
     if sample_q:
-        user_query = sample_q
+        user_text = sample_q
+    elif chat_submission:
+        user_text = (chat_submission.text or "").strip()
+        uploaded_photos = list(chat_submission.files or [])
 
-    if user_query:
-        st.session_state.messages.append({"role": "user", "content": user_query})
-        with st.chat_message("user"):
-            st.markdown(user_query)
+    if user_text or uploaded_photos:
+        saved_image_path = None
+        visual_info = None
+        effective_query = user_text
 
-        with st.chat_message("assistant"):
-            if rag_mode.startswith("🤖"):
-                # Mode Orchestration Agentique LangChain
-                with st.spinner("🤖 L'Agent LangChain analyse la question et sélectionne les outils PGVector..."):
-                    try:
-                        agent = get_agentic_orchestrator()
-                        result = agent.run(user_query)
-                        answer = result.get("answer", "")
-                        trace = result.get("trace", [])
-                        tools_exec = result.get("tools_executed", [])
+        with chat_container:
+            with st.chat_message("user"):
+                if uploaded_photos:
+                    with st.spinner("🖼️ Analyse visuelle CLIP de la photo envoyée..."):
+                        visual_info = analyze_chat_image(uploaded_photos[0])
+                        saved_image_path = visual_info["image_path"]
+                    st.image(saved_image_path, width=320)
 
-                        # Affichage élégant de la trace agentique
-                        if trace:
-                            with st.expander(f"🛠️ Trace du Raisonnement Agentique ({len(tools_exec)} actions d'outils)", expanded=True):
-                                for step in trace:
-                                    st.markdown(
-                                        f"**Étape {step['step']}** : <span class='agent-tool-tag'>OUTIL : {step['action']}</span>",
-                                        unsafe_allow_html=True
-                                    )
-                                    st.caption(f"Paramètres passés par le LLM : `{step['args']}`")
-                                    st.text_area(
-                                        "Observation retournée par PostgreSQL :",
-                                        step["observation"][:600] + ("..." if len(step["observation"]) > 600 else ""),
-                                        height=90,
-                                        key=f"trace_{step['step']}_{step['action']}_{hash(user_query)}"
-                                    )
-                                    st.markdown("---")
+                display_text = user_text or "📷 Photo envoyée pour identification et analyse dans les manuels techniques."
+                st.markdown(display_text)
 
-                        st.markdown(answer)
+            st.session_state.messages.append({
+                "role": "user",
+                "content": display_text,
+                "image_path": saved_image_path,
+            })
 
-                        st.session_state.messages.append({
-                            "role": "assistant",
-                            "content": answer,
-                            "trace": trace,
-                            "tools": tools_exec,
-                            "agentic": True
-                        })
-                    except Exception as e:
-                        st.error(f"Erreur Agentique : {e}")
-            else:
-                # Mode RAG Direct LlamaIndex
-                with st.spinner("⚡ Recherche directe dans PGVector & Génération factuelle par Qwen..."):
-                    try:
-                        rag_pipe = get_rag_pipeline()
-                        selected_type = None if filter_type == "Tous" else filter_type
-                        result = rag_pipe.ask(query=user_query, top_k=top_k, node_type=selected_type)
+            # Enrichir la requête avec le contexte visuel CLIP si une photo est jointe
+            if visual_info:
+                tags_str = ", ".join(visual_info.get("tags", []))
+                top_matches = visual_info.get("matches", [])
+                match_ctx = ""
+                if top_matches:
+                    best = top_matches[0]
+                    match_ctx = (
+                        f"Schéma le plus proche dans PGVector : '{best.get('source_file')}' "
+                        f"(Page {best.get('page_number')}, similarité CLIP {best.get('similarity_score', 0):.3f}). "
+                        f"Légende : {best.get('caption') or 'N/A'}. "
+                        f"Description : {str(best.get('generated_description', ''))[:400]}"
+                    )
+                base_q = user_text or "Identifie cet équipement ou schéma à partir des manuels techniques et explique son rôle."
+                effective_query = (
+                    f"{base_q}\n\n"
+                    f"[Contexte photo uploadée par l'utilisateur — Tags CLIP : {tags_str}. {match_ctx}]"
+                )
 
-                        answer = result.get("answer", "")
-                        sources = result.get("sources", [])
+            with st.chat_message("assistant"):
+                if visual_info:
+                    render_visual_matches(visual_info, expanded=True)
 
-                        st.markdown(answer)
+                if rag_mode.startswith("🤖"):
+                    with st.spinner("🤖 L'Agent LangChain analyse la demande et sélectionne les outils PGVector..."):
+                        try:
+                            agent = get_agentic_orchestrator()
+                            result = agent.run(effective_query)
+                            answer = result.get("answer", "")
+                            trace = result.get("trace", [])
+                            tools_exec = result.get("tools_executed", [])
 
-                        if sources:
-                            with st.expander(f"📚 {len(sources)} sources documentaires retrouvées (PGVector)", expanded=False):
-                                for src in sources:
-                                    chip_class = f"chip-{src['type'].lower()}"
-                                    st.markdown(
-                                        f"<span class='type-chip {chip_class}'>{src['type']}</span> "
-                                        f"**Page {src['page']}** • Score similarité : `{src['score']:.4f}` • *{src['file']}*",
-                                        unsafe_allow_html=True
-                                    )
-                                    if src.get("caption"):
-                                        st.caption(f"📌 {src['caption']}")
+                            render_agent_trace(trace, len(tools_exec), expanded=True)
+                            st.markdown(answer)
 
-                                    meta = src.get("metadata", {})
-                                    asset_path = meta.get("asset_path")
+                            st.session_state.messages.append({
+                                "role": "assistant",
+                                "content": answer,
+                                "trace": trace,
+                                "tools": tools_exec,
+                                "visual_info": visual_info,
+                                "agentic": True
+                            })
+                        except Exception as e:
+                            st.error(f"Erreur Agentique : {e}")
+                else:
+                    with st.spinner("⚡ Recherche directe dans PGVector & Génération factuelle par Qwen..."):
+                        try:
+                            rag_pipe = get_rag_pipeline()
+                            selected_type = None if filter_type == "Tous" else filter_type
+                            result = rag_pipe.ask(query=effective_query, top_k=top_k, node_type=selected_type)
 
-                                    if src["type"] == "IMAGE" and asset_path and os.path.exists(asset_path):
-                                        col_img, col_txt = st.columns([1, 2])
-                                        with col_img:
-                                            st.image(asset_path, caption=meta.get("image_filename", "Figure"), use_container_width=True)
-                                        with col_txt:
-                                            st.markdown(f"**Tags visuels CLIP :** `{meta.get('visual_tags', 'N/A')}`")
-                                            st.markdown(f"**Description contextuelle :**\n{meta.get('generated_description', src.get('text', ''))}")
-                                    elif src["type"] == "TABLE":
-                                        st.markdown(src.get("text", src.get("text_snippet", "")))
-                                    else:
-                                        st.markdown(f"> {src.get('text', src.get('text_snippet', ''))}")
-                                    st.markdown("---")
+                            answer = result.get("answer", "")
+                            sources = result.get("sources", [])
 
-                        st.session_state.messages.append({
-                            "role": "assistant",
-                            "content": answer,
-                            "sources": sources,
-                            "agentic": False
-                        })
-                    except Exception as e:
-                        st.error(f"Erreur lors de la génération RAG : {e}")
+                            st.markdown(answer)
+                            render_sources_cards(sources, expanded=False)
+
+                            st.session_state.messages.append({
+                                "role": "assistant",
+                                "content": answer,
+                                "sources": sources,
+                                "visual_info": visual_info,
+                                "agentic": False
+                            })
+                        except Exception as e:
+                            st.error(f"Erreur lors de la génération RAG : {e}")
 
 
 # =============================================================================
@@ -625,13 +1067,12 @@ with tab_clip:
     with c_col2:
         clip_top = st.number_input("Nombre de figures max :", min_value=1, max_value=6, value=2)
 
-    # Suggestions de requêtes visuelles rapides
     col_v1, col_v2, col_v3 = st.columns(3)
-    if col_v1.button("🖼️ Schéma Compresseur à Vis"):
+    if col_v1.button("🖼️ Schéma Compresseur à Vis", use_container_width=True):
         clip_query = "industrial screw compressor mechanical flow and piping schematic"
-    if col_v2.button("📐 Architecture Transformer"):
+    if col_v2.button("📐 Architecture Transformer", use_container_width=True):
         clip_query = "transformer model architecture diagram with encoder and decoder blocks"
-    if col_v3.button("🔍 Mécanisme Attention"):
+    if col_v3.button("🔍 Mécanisme Attention", use_container_width=True):
         clip_query = "scaled dot-product attention and multi-head attention mechanism diagram"
 
     if st.button("🔍 Exécuter la Recherche Visuelle CLIP", type="primary"):
@@ -647,13 +1088,22 @@ with tab_clip:
                     cols = st.columns(len(results))
                     for idx, res in enumerate(results):
                         with cols[idx]:
-                            st.markdown(f"#### Figure #{idx + 1}")
+                            st.markdown(f"""
+                            <div class="img-result-card">
+                                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                                    <span style="font-weight:700; color:#f8fafc;">Figure #{idx + 1}</span>
+                                    <span class="score-pill">CLIP : {res['similarity_score']:.4f}</span>
+                                </div>
+                                <div style="font-size:0.82rem; color:#94a3b8;">
+                                    📄 {html.escape(str(res['source_file']))} • Page {res['page_number']}
+                                </div>
+                            </div>
+                            """, unsafe_allow_html=True)
+
                             img_path = res.get("image_path")
                             if img_path and os.path.exists(img_path):
                                 st.image(img_path, use_container_width=True)
 
-                            st.markdown(f"**Similarité CLIP :** `{res['similarity_score']:.4f}`")
-                            st.markdown(f"**Document :** *{res['source_file']}* (Page {res['page_number']})")
                             if res.get("caption"):
                                 st.markdown(f"**Légende :** *{res['caption']}*")
                             if res.get("visual_tags"):
@@ -706,8 +1156,13 @@ with tab_monitoring:
         st.markdown("#### Répartition par Type d'Élément")
         by_type = stats.get("by_type", {})
         if by_type:
-            for t_name, count in by_type.items():
-                st.write(f"• **{str(t_name).upper()}** : `{count}` vecteurs dans `data_{PG_TABLE}`")
+            rows_html = "".join(
+                f'<div class="monitor-row"><span><b>{html.escape(str(t_name).upper())}</b> '
+                f'<span style="color:#94a3b8; font-size:0.78rem;">(data_{html.escape(PG_TABLE)})</span></span>'
+                f'<span class="monitor-badge">{count} vecteurs</span></div>'
+                for t_name, count in by_type.items()
+            )
+            st.markdown(f'<div class="monitor-card">{rows_html}</div>', unsafe_allow_html=True)
         else:
             st.info("Aucune statistique disponible.")
 
@@ -715,8 +1170,12 @@ with tab_monitoring:
         st.markdown("#### Documents Déposés")
         docs = stats.get("documents", [])
         if docs:
-            for d in docs:
-                st.write(f"📄 **{d['doc_name']}** (`{d['count']}` fragments indexés)")
+            docs_html = "".join(
+                f'<div class="monitor-row"><span>📄 <b>{html.escape(str(d["doc_name"]))}</b></span>'
+                f'<span class="monitor-badge">{d["count"]} fragments</span></div>'
+                for d in docs
+            )
+            st.markdown(f'<div class="monitor-card">{docs_html}</div>', unsafe_allow_html=True)
         else:
             st.info("Aucun document chargé.")
 
