@@ -22,3 +22,7 @@ desktop.ini
 *.log
 .pytest_cache/
 
+# Base SQLite locale générée automatiquement
+Partie 2/data/*.db
+
+
