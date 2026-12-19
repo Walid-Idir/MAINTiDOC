@@ -23,6 +23,17 @@ CURRENT_DIR = Path(__file__).resolve().parent
 if str(CURRENT_DIR) not in sys.path:
     sys.path.insert(0, str(CURRENT_DIR))
 
+PARTIE2_DIR = CURRENT_DIR.parent / "Partie 2"
+if PARTIE2_DIR.exists() and str(PARTIE2_DIR) not in sys.path:
+    sys.path.append(str(PARTIE2_DIR))
+
+try:
+    from ui_etape3 import render_etape3_sidebar_rbac, render_etape3_workspace
+    ETAPE3_AVAILABLE = True
+except Exception as _e3_err:
+    ETAPE3_AVAILABLE = False
+    _ETAPE3_IMPORT_ERROR = str(_e3_err)
+
 from config import (
     PG_HOST,
     PG_PORT,
@@ -229,34 +240,53 @@ st.markdown("""
 
     /* Navigation par Onglets */
     div[data-baseweb="tab-list"] {
-        gap: 8px;
-        background: rgba(15, 23, 42, 0.65);
-        border: 1px solid rgba(148, 163, 184, 0.15);
+        gap: 6px;
+        background: rgba(15, 23, 42, 0.72);
+        border: 1px solid rgba(148, 163, 184, 0.16);
         border-radius: 14px;
         padding: 6px;
-        margin-bottom: 14px;
+        margin-bottom: 16px;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
     }
     button[data-baseweb="tab"] {
         border-radius: 10px !important;
-        padding: 8px 16px !important;
+        padding: 8px 14px !important;
         font-weight: 600 !important;
-        font-size: 0.88rem !important;
+        font-size: 0.85rem !important;
         color: #94a3b8 !important;
         transition: all 0.18s ease !important;
     }
     button[data-baseweb="tab"]:hover {
         color: #f8fafc !important;
-        background: rgba(255, 255, 255, 0.05) !important;
+        background: rgba(255, 255, 255, 0.06) !important;
     }
     button[data-baseweb="tab"][aria-selected="true"] {
-        background: linear-gradient(135deg, rgba(99, 102, 241, 0.28), rgba(59, 130, 246, 0.22)) !important;
+        background: linear-gradient(135deg, rgba(99, 102, 241, 0.32), rgba(14, 165, 233, 0.22)) !important;
         color: #ffffff !important;
-        border: 1px solid rgba(129, 140, 248, 0.4) !important;
-        box-shadow: 0 4px 12px -4px rgba(99, 102, 241, 0.45);
+        border: 1px solid rgba(129, 140, 248, 0.45) !important;
+        box-shadow: 0 6px 16px -6px rgba(99, 102, 241, 0.55);
     }
     div[data-baseweb="tab-highlight"] {
         display: none !important;
     }
+
+    /* Expanders & Champs de Formulaire */
+    div[data-testid="stExpander"] {
+        background: rgba(15, 23, 42, 0.48);
+        border: 1px solid rgba(148, 163, 184, 0.16);
+        border-radius: 12px;
+        overflow: hidden;
+    }
+    div[data-testid="stForm"] {
+        background: rgba(15, 23, 42, 0.45);
+        border: 1px solid rgba(148, 163, 184, 0.16);
+        border-radius: 14px;
+        padding: 16px 18px;
+    }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.45); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(129, 140, 248, 0.65); }
 
     /* Boutons & Suggestions */
     div.stButton > button {
@@ -628,7 +658,7 @@ def render_sources_cards(sources: List[Dict[str, Any]], expanded: bool = False):
             if src_type == "IMAGE" and asset_path and os.path.exists(asset_path):
                 col_img, col_txt = st.columns([1, 2])
                 with col_img:
-                    st.image(asset_path, caption=meta.get("image_filename", "Figure"), use_container_width=True)
+                    st.image(asset_path, caption=meta.get("image_filename", "Figure"), width="stretch")
                 with col_txt:
                     st.markdown(f"**Tags visuels CLIP :** `{meta.get('visual_tags', 'N/A')}`")
                     st.markdown(f"**Description contextuelle :**\n{meta.get('generated_description', src.get('text', ''))}")
@@ -688,7 +718,7 @@ def render_visual_matches(visual_info: Dict[str, Any], expanded: bool = False):
                 )
                 img_path = res.get("image_path")
                 if img_path and os.path.exists(img_path):
-                    st.image(img_path, use_container_width=True)
+                    st.image(img_path, width="stretch")
                 if res.get("caption"):
                     st.caption(f"📌 {res['caption']}")
 
@@ -764,7 +794,7 @@ with st.sidebar:
         index=0
     )
 
-    if st.button("🚀 Lancer l'Indexation PGVector", use_container_width=True, type="primary"):
+    if st.button("🚀 Lancer l'Indexation PGVector", width="stretch", type="primary"):
         target_path = None
         if uploaded_file is not None:
             target_path = PROJECT_DIR / uploaded_file.name
@@ -805,9 +835,14 @@ with st.sidebar:
 
     if st.session_state.get("messages"):
         st.markdown("")
-        if st.button("🗑️ Effacer la conversation", use_container_width=True):
+        if st.button("🗑️ Effacer la conversation", width="stretch"):
             st.session_state.messages = []
             st.rerun()
+
+    e3_selected_user, e3_user_role = "walid.idir", "supervisor"
+    if ETAPE3_AVAILABLE:
+        st.markdown('<div class="sidebar-section-title">🛡️ Identité &amp; Accès (RBAC)</div>', unsafe_allow_html=True)
+        e3_selected_user, e3_user_role = render_etape3_sidebar_rbac()
 
     st.markdown('<div class="sidebar-section-title">🟢 État des Services Locaux</div>', unsafe_allow_html=True)
     pg_dot = "pulse-dot" if pg_online else "pulse-dot-err"
@@ -817,6 +852,10 @@ with st.sidebar:
     ol_dot = "pulse-dot" if ollama_online else "pulse-dot-err"
     ol_cls = "status-state-ok" if ollama_online else "status-state-err"
     ol_lbl = "Actif" if ollama_online else "Inactif"
+
+    mcp_dot = "pulse-dot" if ETAPE3_AVAILABLE else "pulse-dot-err"
+    mcp_cls = "status-state-ok" if ETAPE3_AVAILABLE else "status-state-err"
+    mcp_lbl = "Connecté" if ETAPE3_AVAILABLE else "Indisponible"
 
     st.markdown(f"""
     <div class="status-panel">
@@ -836,6 +875,10 @@ with st.sidebar:
             <span><span class="pulse-dot"></span><b>BGE Small</b> (384D)</span>
             <span class="status-state-ok">Prêt</span>
         </div>
+        <div class="status-row">
+            <span><span class="{mcp_dot}"></span><b>LangGraph &amp; MCP</b> (GMAO)</span>
+            <span class="{mcp_cls}">{mcp_lbl}</span>
+        </div>
     </div>
     """, unsafe_allow_html=True)
 
@@ -853,13 +896,13 @@ env_label = "Système Local Opérationnel" if (pg_online and ollama_online) else
 st.markdown(f"""
 <div class="hero-container">
     <div class="hero-top-row">
-        <div class="hero-badge">⚡ Architecture Multi-Modale &amp; LangChain Agentic RAG</div>
+        <div class="hero-badge">⚡ RAG Multimodal (CLIP &amp; PGVector) • Orchestration LangGraph &amp; MCP</div>
         <div class="hero-env-pill">● {env_label}</div>
     </div>
     <h1 class="hero-title">MAINTiDOC Enterprise</h1>
     <p class="hero-subtitle">
-        Plateforme d'intelligence documentaire industrielle : interrogation augmentée (RAG),
-        compréhension de tableaux de maintenance et recherche visuelle zero-shot (CLIP).
+        Plateforme unifiée d'intelligence documentaire et de maintenance industrielle : interrogation augmentée (RAG),
+        recherche visuelle CLIP et gestion sécurisée des tickets GMAO sous contrôle humain.
     </p>
     <div class="kpi-grid">
         <div class="kpi-card" style="--kpi-accent: #6366f1;">
@@ -886,12 +929,22 @@ st.markdown(f"""
 # -----------------------------------------------------------------------------
 # Navigation Principale par Onglets
 # -----------------------------------------------------------------------------
-tab_agent, tab_clip, tab_explorer, tab_monitoring = st.tabs([
-    "💬 Assistant Intelligent & Q&A",
-    "🎯 Recherche Visuelle CLIP (Text-to-Image)",
-    "📑 Galerie des Figures & Tableaux",
-    "📊 Monitoring de la Base Vectorielle"
+tab_agent, tab_etape3, tab_clip, tab_explorer, tab_monitoring = st.tabs([
+    "💬 Assistant & Q&A",
+    "🛠️ Tickets & GMAO (MCP)",
+    "🎯 Recherche Visuelle CLIP",
+    "📑 Figures & Tableaux",
+    "📊 Base Vectorielle"
 ])
+
+# =============================================================================
+# Onglet 2 : Orchestration Agentique LangGraph & Serveur MCP GMAO
+# =============================================================================
+with tab_etape3:
+    if ETAPE3_AVAILABLE:
+        render_etape3_workspace(selected_user=e3_selected_user, user_role=e3_user_role)
+    else:
+        st.error(f"Module GMAO & MCP indisponible : {_ETAPE3_IMPORT_ERROR}")
 
 
 # =============================================================================
@@ -902,13 +955,13 @@ with tab_agent:
     col_q1, col_q2, col_q3 = st.columns(3)
     sample_q = None
     with col_q1:
-        if st.button("🔧 Vidange huile compresseur", use_container_width=True):
+        if st.button("🔧 Vidange huile compresseur", width="stretch"):
             sample_q = "Quelle est la periodicite de vidange de l'huile du compresseur et quelle reference d'huile utiliser ?"
     with col_q2:
-        if st.button("🔩 Couples de serrage mécanique", use_container_width=True):
+        if st.button("🔩 Couples de serrage mécanique", width="stretch"):
             sample_q = "Quels sont les couples de serrage pour la culasse et le flasque ?"
     with col_q3:
-        if st.button("📐 Attention Transformer & Formule", use_container_width=True):
+        if st.button("📐 Attention Transformer & Formule", width="stretch"):
             sample_q = "Quelle est la formule de la Scaled Dot-Product Attention et comment est-elle calculee ?"
 
     # Historique de conversation
@@ -1068,11 +1121,11 @@ with tab_clip:
         clip_top = st.number_input("Nombre de figures max :", min_value=1, max_value=6, value=2)
 
     col_v1, col_v2, col_v3 = st.columns(3)
-    if col_v1.button("🖼️ Schéma Compresseur à Vis", use_container_width=True):
+    if col_v1.button("🖼️ Schéma Compresseur à Vis", width="stretch"):
         clip_query = "industrial screw compressor mechanical flow and piping schematic"
-    if col_v2.button("📐 Architecture Transformer", use_container_width=True):
+    if col_v2.button("📐 Architecture Transformer", width="stretch"):
         clip_query = "transformer model architecture diagram with encoder and decoder blocks"
-    if col_v3.button("🔍 Mécanisme Attention", use_container_width=True):
+    if col_v3.button("🔍 Mécanisme Attention", width="stretch"):
         clip_query = "scaled dot-product attention and multi-head attention mechanism diagram"
 
     if st.button("🔍 Exécuter la Recherche Visuelle CLIP", type="primary"):
@@ -1102,7 +1155,7 @@ with tab_clip:
 
                             img_path = res.get("image_path")
                             if img_path and os.path.exists(img_path):
-                                st.image(img_path, use_container_width=True)
+                                st.image(img_path, width="stretch")
 
                             if res.get("caption"):
                                 st.markdown(f"**Légende :** *{res['caption']}*")
@@ -1130,7 +1183,7 @@ with tab_explorer:
             img_cols = st.columns(3)
             for idx, img_p in enumerate(images_found):
                 with img_cols[idx % 3]:
-                    st.image(str(img_p), caption=img_p.name, use_container_width=True)
+                    st.image(str(img_p), caption=img_p.name, width="stretch")
 
     with sub_t2:
         tables_found = list(TABLES_DIR.glob("*.md"))
