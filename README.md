@@ -1,47 +1,67 @@
-# MAINTiDOC - Intelligence Documentaire & Maintenance Industrielle
+# MAINTiDOC — Intelligence Documentaire & Maintenance Industrielle
 
-Projet d'extraction multimodale, indexation vectorielle et Question-Réponse (RAG) avec orchestration agentique LangChain, 100% open source et local.
+Plateforme **100 % open source et locale** combinant :
+1. **RAG multimodal** (extraction PDF, texte, tableaux Markdown, vision **CLIP 512D**, **BGE 384D**, **PostgreSQL PGVector** et **Qwen 2.5** via Ollama).
+2. **Orchestration agentique LangGraph & MCP** (consultation d'outils GMAO, génération de brouillons de tickets, **approbation humaine explicite HITL**, **RBAC**, signature `HMAC-SHA256` et **idempotence**).
 
 ---
 
-## 🎯 Livrables Attendus - Partie 1 : Socle Documentaire et RAG Textuel
+## 🎯 Modules & Livrables
 
-- **Code source documenté** : Extraction, indexation, recherche multimodale, génération et orchestration agentique.
-- **Base PGVector alimentée** : Stockage PostgreSQL 16 des embeddings denses (BGE 384D) et visuels (CLIP 512D) avec métadonnées associées.
-- **Interface Streamlit fonctionnelle** : Application web interactive (`app.py`) avec upload PDF, bascule de mode (Agent LangChain vs RAG Direct), vision CLIP et monitoring.
-- **Note technique détaillée** : [`Partie 1/NOTE_TECHNIQUE.md`](Partie%201/NOTE_TECHNIQUE.md) décrivant les modèles choisis (BGE, CLIP, Qwen 2.5), les outils, les limites et 4 cas concrets de test validés.
+### Partie 1 — Socle Documentaire et RAG Multimodal
+- **Extraction & Indexation :** `PyMuPDF` (texte, tableaux Markdown, figures PNG), embeddings `BAAI/bge-small-en-v1.5` (384D) et `openai/clip-vit-base-patch32` (512D) dans **PostgreSQL 16 + PGVector**.
+- **Interrogation unifiée :** bascule **Agent LangChain (ReAct)** vs **RAG Direct (LlamaIndex)**, recherche visuelle *Text-to-Image* et upload de photo *Image-to-Image* dans le chat.
+- **Documentation :** [`Partie 1/NOTE_TECHNIQUE.md`](Partie%201/NOTE_TECHNIQUE.md) • [`Partie 1/README.md`](Partie%201/README.md).
+
+### Partie 2 — Orchestration Agentique LangGraph & MCP (GMAO)
+- **Workflow contrôlé (`workflow_langgraph.py`) :** graphe d'états **LangGraph** avec interruption humaine (`interrupt()` / `Command(resume=...)`) avant toute création de ticket.
+- **Serveur & Client MCP (`mcp_maintenance_server.py` / `mcp_client.py`) :** expose `list_equipments`, `get_equipment_history(equipment_id)`, `get_open_tickets(equipment_id)` et `create_ticket(equipment_id, title, description, approval_token)`.
+- **Sécurité & Audit (`security.py` / `maintenance_db.py`) :** jeton signé **`HMAC-SHA256`** lié à l'utilisateur, son rôle **RBAC** (`supervisor`/`technician` autorisés, `viewer` refusé) et au **contenu exact (`SHA-256`)** ; anti-doublon par **idempotence** ; journal `security_audit_log`.
+- **Interface unifiée :** intégrée directement dans **`Partie 1/app.py`** via l'onglet **🛠️ Tickets & GMAO (MCP)** et le sélecteur RBAC dans la barre latérale.
+- **Documentation & Tests :** [`Partie 2/README.md`](Partie%202/README.md) • [`Partie 2/WORKFLOW_LANGGRAPH.md`](Partie%202/WORKFLOW_LANGGRAPH.md) • [`Partie 2/demo_e2e.py`](Partie%202/demo_e2e.py).
 
 ---
 
 ## 🏗️ Architecture du Projet
 
-```
+```text
 MAINTiDOC/
 │
-├── docker-compose.yml          # Déploiement multi-conteneurs (Postgres PGVector + Streamlit)
-├── Dockerfile                  # Conteneurisation de l'application Streamlit
-├── .dockerignore               # Optimisation du build Docker
-├── requirements.txt            # Dépendances Python du projet
-├── README.md                   # Présentation du dépôt
+├── docker-compose.yml              # Déploiement multi-conteneurs (Postgres PGVector + Streamlit)
+├── Dockerfile                      # Conteneurisation de l'application Streamlit
+├── .dockerignore                   # Optimisation du build Docker
+├── requirements.txt                # Dépendances Python du projet
+├── README.md                       # Présentation globale du dépôt
+├── docs/screenshots/               # Captures d'écran de l'interface
 │
-└── Partie 1/                   # 🚀 Partie 1 : Socle Documentaire & RAG Textuel
-    ├── app.py                  # Interface Web Streamlit (Pro UI)
-    ├── agentic_rag.py          # 🤖 Orchestrateur Agentique LangChain (ReAct & Outils)
-    ├── rag_pipeline.py         # Pipeline RAG Direct LlamaIndex + Qwen 2.5 (Ollama)
-    ├── image_processor.py      # Modèle CLIP (512D), Zero-Shot & Descriptions enrichies
-    ├── extractor.py            # Extracteur multimodal PyMuPDF (Texte, Tables MD, Images PNG)
-    ├── indexer.py              # Indexeur vectoriel BGE (384D) dans PostgreSQL PGVector
-    ├── search_engine.py        # Moteur de recherche sémantique multi-type
-    ├── cli_search.py           # Interface en ligne de commande unifiée
-    ├── main.py                 # Pipeline d'exécution automatisé de bout en bout
-    ├── config.py               # Paramètres DB, modèles et chemins
-    ├── schema_pgvector.sql     # Schémas DDL des tables PostgreSQL
-    ├── NOTE_TECHNIQUE.md       # 📄 Note technique complète (Modèles, Limites, Cas de test)
-    ├── README.md               # Guide d'utilisation détaillé de la Partie 1
-    │
-    ├── Attention is all you need.pdf                  # Document 1 (Article IA Transformer)
-    ├── manuel_maintenance_compresseur_industriel.pdf  # Document 2 (Manuel technique industriel)
-    └── extracted_assets/                              # Images PNG et tableaux Markdown extraits
+├── Partie 1/                       # 🚀 RAG Multimodal & Interface Unifiée
+│   ├── app.py                      # Interface Web Streamlit unifiée (RAG + GMAO/MCP)
+│   ├── agentic_rag.py              # 🤖 Agent LangChain (ReAct & Outils)
+│   ├── rag_pipeline.py             # Pipeline RAG Direct LlamaIndex + Qwen 2.5 (Ollama)
+│   ├── image_processor.py          # Modèle CLIP (512D), Zero-Shot & Image-to-Image
+│   ├── extractor.py                # Extracteur multimodal PyMuPDF
+│   ├── indexer.py                  # Indexeur vectoriel BGE (384D) dans PGVector
+│   ├── search_engine.py            # Moteur de recherche sémantique multi-type
+│   ├── cli_search.py               # Interface en ligne de commande unifiée
+│   ├── main.py                     # Pipeline automatisé de bout en bout
+│   ├── config.py                   # Paramètres DB PGVector, modèles et chemins
+│   ├── schema_pgvector.sql         # Schémas DDL PostgreSQL
+│   ├── NOTE_TECHNIQUE.md           # Note technique complète
+│   └── extracted_assets/           # Images PNG, tableaux MD et uploads chat
+│
+└── Partie 2/                       # 🛠️ Orchestration Agentique LangGraph & MCP
+    ├── ui_etape3.py                # Composant UI GMAO/MCP embarqué dans app.py
+    ├── app_etape3.py               # Lanceur standalone optionnel (:8502)
+    ├── workflow_langgraph.py       # Graphe LangGraph avec interruption humaine HITL
+    ├── mcp_maintenance_server.py   # Serveur MCP (stdio JSON-RPC) + contrôles serveur
+    ├── mcp_client.py               # Client MCP intégré (async + sync)
+    ├── security.py                 # Tokens HMAC-SHA256, hash SHA-256, RBAC, idempotence
+    ├── maintenance_db.py           # Base GMAO SQLite + journal d'audit sécurité
+    ├── etape3_config.py            # Configuration GMAO, RBAC et clés HMAC
+    ├── config.py                   # Alias de rétrocompatibilité
+    ├── demo_e2e.py                 # Validation automatisée de bout en bout (7 tests)
+    ├── WORKFLOW_LANGGRAPH.md       # Documentation détaillée du graphe & de la sécurité
+    └── README.md                   # Guide détaillé de la Partie 2
 ```
 
 ---
@@ -55,15 +75,22 @@ python -m venv venv
 pip install -r requirements.txt
 ```
 
-### 2. Démarrage de l'interface Streamlit
+### 2. Lancer l'interface unifiée Streamlit (Partie 1 + Partie 2)
 ```powershell
 cd "Partie 1"
 python -m streamlit run app.py
 ```
 Accès navigateur : **`http://localhost:8501`**
 
-### 3. Exécution de l'Agent LangChain en ligne de commande
+### 3. Exécuter la validation automatisée de bout en bout (LangGraph + MCP)
 ```powershell
+cd "Partie 2"
+python demo_e2e.py
+```
+
+### 4. Exécuter l'Agent LangChain en ligne de commande (RAG)
+```powershell
+cd "Partie 1"
 python agentic_rag.py --query "Quels sont les couples de serrage pour la culasse et le flasque ?"
 ```
 
@@ -71,13 +98,10 @@ python agentic_rag.py --query "Quels sont les couples de serrage pour la culasse
 
 ## 🐳 Déploiement avec Docker Compose (Optionnel)
 
-Pour exécuter l'ensemble de la solution dans des conteneurs isolés et portables :
-
 ```powershell
-# Lancement de la base PostgreSQL PGVector et de l'application Streamlit :
 docker compose up --build
 ```
-L'interface est accessible immédiatement sur **`http://localhost:8501`** avec la base PGVector prête et initialisée.
+L'interface est accessible sur **`http://localhost:8501`** avec la base PostgreSQL PGVector initialisée.
 
 ---
 
@@ -97,5 +121,3 @@ L'interface est accessible immédiatement sur **`http://localhost:8501`** avec l
 
 ### 5. Galerie des Figures & Tableaux Structurés Markdown
 ![Galerie des Tableaux Structurés Markdown](docs/screenshots/05_galerie_tableaux_markdown.jpg)
-
-
