@@ -25,64 +25,10 @@ Plateforme **100 % open source et locale** combinant :
 ## 🏗️ Architecture Détaillée par Partie
 
 ### 📐 Architecture — Partie 1 : RAG Multimodal & Agent LangChain
-
-```mermaid
-flowchart TD
-    PDF["📄 Documents PDF<br/>(Manuels & Articles)"] --> EXT["PyMuPDF Extractor<br/>(extractor.py)"]
-    PHOTO["📷 Photo uploadée<br/>dans le chat"] --> CLIP_Q["CLIP ViT-B/32<br/>(512D Image-to-Image)"]
-
-    EXT --> TXT["Texte & Tableaux MD"]
-    EXT --> IMG["Figures PNG"]
-
-    TXT --> BGE["BAAI/bge-small-en-v1.5<br/>(384D)"]
-    IMG --> CLIP["CLIP ViT-B/32<br/>(512D + Zero-Shot)"]
-
-    BGE --> PGV[("PostgreSQL 16 + PGVector<br/>data_document_embeddings (384D)")]
-    CLIP --> PGC[("PostgreSQL 16 + PGVector<br/>image_clip_embeddings (512D)")]
-    CLIP_Q --> PGC
-
-    Q["💬 Question Utilisateur"] --> MODE{"Mode choisi"}
-    MODE -->|"RAG Direct"| LLAMA["LlamaIndex Retriever<br/>(rag_pipeline.py)"]
-    MODE -->|"Agent ReAct"| AGENT["Agent LangChain<br/>(agentic_rag.py)"]
-
-    LLAMA --> PGV
-    AGENT -->|"search_text_and_tables"| PGV
-    AGENT -->|"search_visual_clip"| PGC
-    AGENT -->|"inspect_documents_in_db"| PGV
-
-    PGV --> LLM["Ollama — qwen2.5:1.5b"]
-    PGC --> LLM
-    LLM --> UI["🖥️ Interface Streamlit Unifiée<br/>(Partie 1/app.py :8501)"]
-```
+![Architecture Partie 1 — RAG Multimodal & Agent LangChain](docs/architecture_partie1.jpg)
 
 ### 📐 Architecture — Partie 2 : Orchestration Agentique LangGraph & MCP
-
-```mermaid
-flowchart TD
-    OP["👤 Opérateur (RBAC)<br/>supervisor | technician | viewer"] --> UI2["Onglet Tickets & GMAO (MCP)<br/>(ui_etape3.py)"]
-    UI2 -->|"invoke()"| N1["parse_request<br/>Équipement & intention"]
-
-    N1 --> N2["consult_mcp_tools<br/>(mcp_client.py)"]
-    N2 -->|"JSON-RPC stdio"| SRV["Serveur MCP GMAO<br/>(mcp_maintenance_server.py)"]
-    SRV -->|"get_equipment_history / get_open_tickets"| DB[("SQLite GMAO<br/>maintenance_cmms.db")]
-
-    N2 --> N3["analyze_and_draft<br/>Qwen 2.5 / Règles + SHA-256"]
-    N3 -->|"consultation seule"| N7["finalize_response"]
-    N3 -->|"brouillon proposé"| N4["⏸️ human_approval_gate<br/>LangGraph interrupt()"]
-
-    N4 -->|"Command(resume: Rejeté)"| N6["handle_rejection<br/>(0 ticket créé)"]
-    N4 -->|"Command(resume: Approuvé + Token HMAC)"| N5["execute_create_ticket"]
-
-    N5 -->|"create_ticket(eq, title, desc, token)"| SRV
-    SRV --> SEC{"Contrôles sécurité.py<br/>HMAC • TTL • RBAC • SHA-256 • Idempotence"}
-    SEC -->|"Valide & Unique"| DB
-    SEC -->|"Refusé / Doublon"| AUDIT[("security_audit_log")]
-    DB --> AUDIT
-
-    N5 --> N7
-    N6 --> N7
-    N7 --> UI2
-```
+![Architecture Partie 2 — Orchestration Agentique LangGraph & MCP](docs/architecture_partie2.jpg)
 
 ---
 
