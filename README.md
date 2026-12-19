@@ -117,11 +117,14 @@ L'interface est accessible sur **`http://localhost:8501`** avec la base PostgreS
 
 ## 📸 Aperçu de l'Interface (Captures d'écran)
 
-### 1. Assistant RAG Multimodal & Trace Agentique LangChain
+### 1. Tableau de bord unifié (MAINTiDOC Enterprise)
+![Tableau de bord unifié MAINTiDOC Enterprise](docs/screenshots/00_dashboard_unifie.jpg)
+
+### 2. Assistant RAG Multimodal & Trace Agentique LangChain
 ![Assistant RAG Multimodal & Agent LangChain](docs/screenshots/01_assistant_rag_agent.jpg)
 
-### 2. Orchestration LangGraph, Pipeline & Diagnostic MCP
+### 3. Orchestration LangGraph, Pipeline & Diagnostic MCP
 ![Orchestration LangGraph & Diagnostic MCP](docs/screenshots/02_workflow_langgraph_mcp.jpg)
 
-### 3. Validation Humaine Explicite (HITL), Hash SHA-256 & Approbation
+### 4. Validation Humaine Explicite (HITL), Hash SHA-256 & Approbation
 ![Validation Humaine HITL & Sécurité Cryptographique](docs/screenshots/03_validation_humaine_hitl.jpg)
