@@ -25,4 +25,12 @@ desktop.ini
 # Base SQLite locale générée automatiquement
 Partie 2/data/*.db
 
+# Poids lourds de modèles fine-tunés (> 100 Mo GitHub limit) et uploads temporaires
+Partie 3/models/**/*.safetensors
+Partie 3/models/**/*.bin
+Partie 3/models/**/*.pt
+Partie 3/models/**/tokenizer.json
+Partie 3/data/ui_uploads/
+
+
 
