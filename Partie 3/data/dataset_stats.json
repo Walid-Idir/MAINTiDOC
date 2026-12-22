@@ -1,0 +1,21 @@
+{
+  "total_labeled_examples": 1200,
+  "train_examples": 1020,
+  "val_examples": 180,
+  "positive_examples": 200,
+  "negative_examples": 1000,
+  "eval_queries": 50,
+  "eval_candidates_per_query": 10,
+  "knowledge_units": 25,
+  "equipment_families": [
+    "compresseur",
+    "gmao",
+    "moteur",
+    "pompe",
+    "transformer"
+  ],
+  "zero_train_eval_leakage": true,
+  "sha256_train": "242338d12de3e072d7d6e931c39f1730fa0eec3e0257161f9ff73c2df5f7b292",
+  "sha256_val": "74e53f908c0e6de51b10c52c7376dfd223beff06670fb926fd075379647999ba",
+  "sha256_eval": "4a645346c62a71113dbd1f86faee0707533a0ace976f8f31c0e17bc34db686e7"
+}
