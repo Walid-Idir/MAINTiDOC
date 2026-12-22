@@ -18,7 +18,8 @@ __pycache__/
 Thumbs.db
 desktop.ini
 
-# Logs & temp
+# Logs, secrets & temp
+.env
 *.log
 .pytest_cache/
 
@@ -31,6 +32,7 @@ Partie 3/models/**/*.bin
 Partie 3/models/**/*.pt
 Partie 3/models/**/tokenizer.json
 Partie 3/data/ui_uploads/
+Partie 1/extracted_assets/chat_uploads/
 
 
 
