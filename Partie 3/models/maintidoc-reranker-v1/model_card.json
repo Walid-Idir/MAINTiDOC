@@ -1,0 +1,48 @@
+{
+  "model_name": "maintidoc-reranker-v1",
+  "version": "v1.0.0",
+  "base_model": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+  "trained_at_utc": "2026-12-25T21:44:22Z",
+  "device": "cpu",
+  "hyperparameters": {
+    "epochs": 2,
+    "batch_size": 16,
+    "max_length": 160,
+    "learning_rate": 5e-05,
+    "unfreeze_top_n_layers": 4,
+    "pos_weight": 3.0,
+    "seed": 42
+  },
+  "parameters": {
+    "trainable": 7246081,
+    "total": 117641089,
+    "trainable_pct": 6.16
+  },
+  "dataset": {
+    "train_examples": 1020,
+    "val_examples": 180,
+    "sha256_train": "242338d12de3e072d7d6e931c39f1730fa0eec3e0257161f9ff73c2df5f7b292"
+  },
+  "validation_baseline": {
+    "val_loss": 0.3484400210630459,
+    "val_roc_auc": 0.9756
+  },
+  "best_val_roc_auc": 0.994,
+  "training_history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.3026,
+      "val_loss": 0.1836,
+      "val_roc_auc": 0.9933,
+      "duration_sec": 212.29
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.1731,
+      "val_loss": 0.1865,
+      "val_roc_auc": 0.994,
+      "duration_sec": 204.61
+    }
+  ],
+  "total_training_sec": 420.57
+}
