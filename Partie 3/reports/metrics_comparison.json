@@ -1,0 +1,40 @@
+{
+  "evaluated_at_utc": "2026-12-25T21:46:58Z",
+  "benchmark_queries": 50,
+  "candidates_per_query": 10,
+  "results": [
+    {
+      "config_id": "no_reranker",
+      "label": "Sans reranker (BAAI/bge-small-en-v1.5)",
+      "ndcg_at_5": 0.9329,
+      "mrr_at_10": 0.97,
+      "top1_accuracy": 0.94,
+      "recall_at_3": 1.0,
+      "avg_latency_ms": 422.87
+    },
+    {
+      "config_id": "base_reranker",
+      "label": "Reranker initial (cross-encoder/mmarco-mMiniLMv2-L12-H384-v1)",
+      "ndcg_at_5": 0.9426,
+      "mrr_at_10": 0.99,
+      "top1_accuracy": 0.98,
+      "recall_at_3": 1.0,
+      "avg_latency_ms": 529.4
+    },
+    {
+      "config_id": "finetuned_reranker",
+      "label": "Reranker adapté MAINTiDOC (v1.0.0)",
+      "ndcg_at_5": 0.9522,
+      "mrr_at_10": 1.0,
+      "top1_accuracy": 1.0,
+      "recall_at_3": 1.0,
+      "avg_latency_ms": 528.35
+    }
+  ],
+  "deltas_finetuned": {
+    "ndcg_at_5_vs_none": 0.0193,
+    "mrr_at_10_vs_none": 0.03,
+    "ndcg_at_5_vs_base": 0.0096,
+    "mrr_at_10_vs_base": 0.01
+  }
+}
