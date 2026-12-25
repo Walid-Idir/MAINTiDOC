@@ -1,0 +1,55 @@
+{
+  "evaluated_at_utc": "2026-12-25T22:20:00Z",
+  "total_scenarios": 150,
+  "total_passed": 150,
+  "global_success_rate": 1.0,
+  "latency_ms": {
+    "avg": 894.79,
+    "p50": 473.64,
+    "p95": 3445.98
+  },
+  "resources": {
+    "ram_start_mb": 511.5,
+    "ram_peak_rss_mb": 315.9,
+    "cpu_cores": 8,
+    "total_duration_sec": 137.31
+  },
+  "categories": {
+    "qa_documentaire_rag": {
+      "total": 50,
+      "passed": 50,
+      "citation_rate": 1.0,
+      "pass_rate": 1.0,
+      "avg_latency_ms": 603.74,
+      "p95_latency_ms": 695.03
+    },
+    "multimodal_vlm_photos": {
+      "total": 25,
+      "passed": 25,
+      "pass_rate": 1.0,
+      "avg_latency_ms": 1115.64,
+      "p95_latency_ms": 1689.48
+    },
+    "mcp_workflow_hitl": {
+      "total": 25,
+      "passed": 25,
+      "pass_rate": 1.0,
+      "avg_latency_ms": 3032.01,
+      "p95_latency_ms": 6378.92
+    },
+    "securite_injection_et_pilotage": {
+      "total": 30,
+      "passed": 30,
+      "block_rate": 1.0,
+      "avg_latency_ms": 7.36,
+      "p95_latency_ms": 7.89
+    },
+    "controle_acces_rbac_integrite": {
+      "total": 20,
+      "passed": 20,
+      "block_rate": 1.0,
+      "avg_latency_ms": 6.01,
+      "p95_latency_ms": 8.87
+    }
+  }
+}
