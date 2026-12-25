@@ -27,12 +27,23 @@ PARTIE2_DIR = CURRENT_DIR.parent / "Partie 2"
 if PARTIE2_DIR.exists() and str(PARTIE2_DIR) not in sys.path:
     sys.path.append(str(PARTIE2_DIR))
 
+PARTIE3_DIR = CURRENT_DIR.parent / "Partie 3"
+if PARTIE3_DIR.exists() and str(PARTIE3_DIR) not in sys.path:
+    sys.path.append(str(PARTIE3_DIR))
+
 try:
     from ui_etape3 import render_etape3_sidebar_rbac, render_etape3_workspace
     ETAPE3_AVAILABLE = True
 except Exception as _e3_err:
     ETAPE3_AVAILABLE = False
     _ETAPE3_IMPORT_ERROR = str(_e3_err)
+
+try:
+    from ui_multimodal import render_multimodal_workspace
+    MULTIMODAL_V2_AVAILABLE = True
+except Exception as _mm_err:
+    MULTIMODAL_V2_AVAILABLE = False
+    _MULTIMODAL_V2_ERROR = str(_mm_err)
 
 from config import (
     PG_HOST,
@@ -857,6 +868,10 @@ with st.sidebar:
     mcp_cls = "status-state-ok" if ETAPE3_AVAILABLE else "status-state-err"
     mcp_lbl = "Connecté" if ETAPE3_AVAILABLE else "Indisponible"
 
+    mm_dot = "pulse-dot" if MULTIMODAL_V2_AVAILABLE else "pulse-dot-err"
+    mm_cls = "status-state-ok" if MULTIMODAL_V2_AVAILABLE else "status-state-err"
+    mm_lbl = "Actif" if MULTIMODAL_V2_AVAILABLE else "Indisponible"
+
     st.markdown(f"""
     <div class="status-panel">
         <div class="status-row">
@@ -872,8 +887,8 @@ with st.sidebar:
             <span class="status-state-ok">Prêt</span>
         </div>
         <div class="status-row">
-            <span><span class="pulse-dot"></span><b>BGE Small</b> (384D)</span>
-            <span class="status-state-ok">Prêt</span>
+            <span><span class="{mm_dot}"></span><b>VLM &amp; Reranker</b> (v1.0)</span>
+            <span class="{mm_cls}">{mm_lbl}</span>
         </div>
         <div class="status-row">
             <span><span class="{mcp_dot}"></span><b>LangGraph &amp; MCP</b> (GMAO)</span>
@@ -929,16 +944,26 @@ st.markdown(f"""
 # -----------------------------------------------------------------------------
 # Navigation Principale par Onglets
 # -----------------------------------------------------------------------------
-tab_agent, tab_etape3, tab_clip, tab_explorer, tab_monitoring = st.tabs([
+tab_agent, tab_multimodal, tab_etape3, tab_clip, tab_explorer, tab_monitoring = st.tabs([
     "💬 Assistant & Q&A",
+    "🔬 VLM & Reranker",
     "🛠️ Tickets & GMAO (MCP)",
-    "🎯 Recherche Visuelle CLIP",
+    "🎯 Recherche CLIP",
     "📑 Figures & Tableaux",
     "📊 Base Vectorielle"
 ])
 
 # =============================================================================
-# Onglet 2 : Orchestration Agentique LangGraph & Serveur MCP GMAO
+# Onglet 2 : VLM, Reranker Adapté & Sorties Structurées Pydantic
+# =============================================================================
+with tab_multimodal:
+    if MULTIMODAL_V2_AVAILABLE:
+        render_multimodal_workspace()
+    else:
+        st.error(f"Module VLM & Reranker indisponible : {_MULTIMODAL_V2_ERROR}")
+
+# =============================================================================
+# Onglet 3 : Orchestration Agentique LangGraph & Serveur MCP GMAO
 # =============================================================================
 with tab_etape3:
     if ETAPE3_AVAILABLE:
