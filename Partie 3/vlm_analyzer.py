@@ -39,8 +39,13 @@ EQUIPMENT_PROMPTS: List[Tuple[str, str]] = [
     ("Moteur électrique triphasé (MOT-03)", "three-phase industrial electric motor with cooling fins, rotor shaft and bearing housing"),
     ("Architecture réseau de neurones Transformer", "transformer neural network architecture diagram with multi-head attention, encoder and decoder blocks"),
     ("Tableau / fiche de spécifications techniques", "printed technical maintenance table, torque specification chart or equipment nameplate"),
-    ("Équipement hors périmètre / scène non technique", "unrelated everyday object, outdoor landscape, portrait or blurry unrecognizable photo"),
+    ("Hors périmètre / animal ou nature", "a photo of a dog, cat, animal, pet, wildlife, grass, trees or outdoor nature"),
+    ("Hors périmètre / personne ou visage", "a photo of a person, human face, selfie, portrait or crowd"),
+    ("Hors périmètre / scène non technique", "everyday household object, food, cup, desk, street, building, furniture or blurry unrecognizable photo"),
 ]
+
+# Seuil minimal de logit CLIP brut (~similarité cosinus * 100) pour accepter une image comme technique
+MIN_TECHNICAL_CLIP_LOGIT = 22.5
 
 COMPONENT_PROMPTS: List[Tuple[str, str]] = [
     ("Bloc compresseur / rotors", "screw compressor rotor block and air intake"),
@@ -136,11 +141,15 @@ class VLMImageAnalyzer:
         from transformers import CLIPModel, CLIPProcessor
 
         self._device = "cuda" if torch.cuda.is_available() else "cpu"
-        self._clip_model = CLIPModel.from_pretrained(CLIP_MODEL_NAME).to(self._device)
-        self._clip_processor = CLIPProcessor.from_pretrained(CLIP_MODEL_NAME)
+        try:
+            self._clip_model = CLIPModel.from_pretrained(CLIP_MODEL_NAME, local_files_only=True).to(self._device)
+            self._clip_processor = CLIPProcessor.from_pretrained(CLIP_MODEL_NAME, local_files_only=True)
+        except Exception:
+            self._clip_model = CLIPModel.from_pretrained(CLIP_MODEL_NAME).to(self._device)
+            self._clip_processor = CLIPProcessor.from_pretrained(CLIP_MODEL_NAME)
         self._clip_model.eval()
 
-    def _clip_rank(self, image: Image.Image, candidates: List[Tuple[str, str]]) -> List[Tuple[str, float]]:
+    def _clip_rank(self, image: Image.Image, candidates: List[Tuple[str, str]]) -> List[Tuple[str, float, float]]:
         import torch
 
         self._ensure_clip_loaded()
@@ -150,10 +159,12 @@ class VLMImageAnalyzer:
         ).to(self._device)
         with torch.no_grad():
             outputs = self._clip_model(**inputs)
+            raw_logits = outputs.logits_per_image.squeeze().cpu().tolist()
             probs = outputs.logits_per_image.softmax(dim=1).squeeze().cpu().tolist()
         if isinstance(probs, float):
             probs = [probs]
-        scored = [(candidates[i][0], float(probs[i])) for i in range(len(candidates))]
+            raw_logits = [raw_logits]
+        scored = [(candidates[i][0], float(probs[i]), float(raw_logits[i])) for i in range(len(candidates))]
         scored.sort(key=lambda x: x[1], reverse=True)
         return scored
 
@@ -202,11 +213,20 @@ class VLMImageAnalyzer:
         comp_scores = self._clip_rank(image, COMPONENT_PROMPTS)
         anom_scores = self._clip_rank(image, ANOMALY_PROMPTS)
 
-        top_eq, top_conf = eq_scores[0]
-        second_eq, second_conf = eq_scores[1] if len(eq_scores) > 1 else ("", 0.0)
+        top_eq, top_conf, top_logit = eq_scores[0]
+        second_eq, second_conf, _ = eq_scores[1] if len(eq_scores) > 1 else ("", 0.0, 0.0)
         margin = top_conf - second_conf
 
-        out_of_scope = "hors périmètre" in top_eq.lower()
+        oos_prob = sum(prob for label, prob, _ in eq_scores if "hors périmètre" in label.lower())
+        best_tech_logit = max(
+            (logit for label, _, logit in eq_scores if "hors périmètre" not in label.lower()),
+            default=0.0,
+        )
+        out_of_scope = (
+            ("hors périmètre" in top_eq.lower())
+            or (oos_prob >= 0.35)
+            or (best_tech_logit < MIN_TECHNICAL_CLIP_LOGIT)
+        )
         is_ambiguous = (
             (not quality_ok)
             or out_of_scope
@@ -214,9 +234,16 @@ class VLMImageAnalyzer:
             or (margin < AMBIGUITY_MARGIN_THRESHOLD)
         )
 
-        detected_components = [name for name, score in comp_scores[:2] if score >= 0.18]
-        top_anom, anom_score = anom_scores[0]
-        observed_anomalies = [f"{top_anom} (indice CLIP={anom_score:.2f})"]
+        if out_of_scope:
+            top_eq = "Image hors périmètre industriel"
+            detected_components = []
+            observed_anomalies = ["Image non reconnue comme équipement industriel ou schéma technique."]
+            effective_conf = round(max(0.0, min(1.0 - oos_prob, 0.25)), 4)
+        else:
+            detected_components = [name for name, score, _ in comp_scores[:2] if score >= 0.18]
+            top_anom, anom_score, _ = anom_scores[0]
+            observed_anomalies = [f"{top_anom} (indice CLIP={anom_score:.2f})"]
+            effective_conf = round(min(max(top_conf, 0.0), 1.0), 4)
 
         clarification_questions: List[str] = []
         if is_ambiguous:
@@ -226,7 +253,8 @@ class VLMImageAnalyzer:
                 )
             elif out_of_scope:
                 clarification_questions.append(
-                    "L'image ne semble pas correspondre à un équipement ou schéma du corpus MAINTiDOC. Pouvez-vous confirmer la référence de la machine ?"
+                    "Cette image ne semble pas correspondre à un équipement industriel ou à un schéma technique du corpus MAINTiDOC. "
+                    "Veuillez envoyer une photo d'un équipement (COMP-01, PUMP-02, MOT-03) ou d'un schéma technique."
                 )
             else:
                 clarification_questions.append(
@@ -234,11 +262,17 @@ class VLMImageAnalyzer:
                     "Pouvez-vous préciser l'identifiant équipement (ex: COMP-01, PUMP-02, MOT-03) ou photographier la plaque signalétique ?"
                 )
 
-        summary = (
-            f"Famille principale détectée : {top_eq} (confiance={top_conf:.0%}, marge={margin:.2f}). "
-            f"Qualité image : {quality_note}. "
-            f"Éléments repérés : {', '.join(detected_components) or 'non spécifiques'}."
-        )
+        if out_of_scope:
+            summary = (
+                f"Image détectée hors périmètre technique (probabilité hors domaine={oos_prob:.0%}, "
+                f"indice technique max={best_tech_logit:.1f}). Qualité image : {quality_note}."
+            )
+        else:
+            summary = (
+                f"Famille principale détectée : {top_eq} (confiance={top_conf:.0%}, marge={margin:.2f}). "
+                f"Qualité image : {quality_note}. "
+                f"Éléments repérés : {', '.join(detected_components) or 'non spécifiques'}."
+            )
 
         return ImageAnalysisResult(
             model_used=f"CLIP Vision Zero-Shot ({CLIP_MODEL_NAME})",
@@ -246,7 +280,7 @@ class VLMImageAnalyzer:
             detected_components=detected_components,
             observed_anomalies=observed_anomalies,
             visual_summary=summary,
-            confidence_score=round(min(max(top_conf, 0.0), 1.0), 4),
+            confidence_score=effective_conf,
             is_ambiguous=is_ambiguous,
             clarification_questions=clarification_questions,
         )

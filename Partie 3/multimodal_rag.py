@@ -46,9 +46,13 @@ class MultimodalRerankedRAG:
 
     def __init__(self):
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        self.biencoder = SentenceTransformer(BIENCODER_MODEL_NAME)
+        try:
+            self.biencoder = SentenceTransformer(BIENCODER_MODEL_NAME, local_files_only=True)
+        except Exception:
+            self.biencoder = SentenceTransformer(BIENCODER_MODEL_NAME)
         self.vlm = VLMImageAnalyzer()
         self._rerankers: Dict[str, Tuple[Any, Any]] = {}
+        self._synthesis_cache: Dict[Tuple[str, str], str] = {}
 
         # Corpus technique en mémoire (base vérifiée + extraits Partie 1)
         self.corpus: List[Dict[str, Any]] = list(KNOWLEDGE_UNITS)
@@ -64,8 +68,12 @@ class MultimodalRerankedRAG:
             model_ref = str(FINETUNED_RERANKER_DIR)
         else:
             model_ref = BASE_RERANKER_MODEL_NAME
-        tok = AutoTokenizer.from_pretrained(model_ref)
-        mdl = AutoModelForSequenceClassification.from_pretrained(model_ref).to(self.device)
+        try:
+            tok = AutoTokenizer.from_pretrained(model_ref, local_files_only=True)
+            mdl = AutoModelForSequenceClassification.from_pretrained(model_ref, local_files_only=True).to(self.device)
+        except Exception:
+            tok = AutoTokenizer.from_pretrained(model_ref)
+            mdl = AutoModelForSequenceClassification.from_pretrained(model_ref).to(self.device)
         mdl.eval()
         self._rerankers[mode] = (tok, mdl)
         return tok, mdl
@@ -159,40 +167,89 @@ class MultimodalRerankedRAG:
         candidates.sort(key=lambda x: x["rerank_score"], reverse=True)
         return candidates[:top_k]
 
-    @staticmethod
     def _try_ollama_synthesis(
+        self,
         query: str,
         citations: List[DocumentCitation],
         image_analysis: Optional[ImageAnalysisResult],
+        followup_instruction: Optional[str] = None,
     ) -> Optional[str]:
-        """Tente une synthèse fluide avec Ollama local (`qwen2.5:1.5b`) s'il répond rapidement."""
+        """Synthèse rapide (~1.5–3s CPU) style LLM conversationnel via Ollama `/api/chat`."""
+        cache_key = (query.strip().lower(), (followup_instruction or "").strip().lower())
+        if not image_analysis and cache_key in self._synthesis_cache:
+            return self._synthesis_cache[cache_key]
+
         try:
+            # Dédupliquer les extraits et ne garder que le meilleur (ou top 2) pour réduire le temps CPU
+            unique_citations: List[DocumentCitation] = []
+            seen_excerpts = set()
+            for c in citations:
+                if c.excerpt not in seen_excerpts:
+                    seen_excerpts.add(c.excerpt)
+                    unique_citations.append(c)
+            limit = 1 if (unique_citations and (unique_citations[0].rerank_score or 0.0) >= 0.88) else 2
+            selected_citations = unique_citations[:limit]
+
             ctx_lines = [
-                f"- [{c.source_file}, p.{c.page_number}] {c.excerpt}"
-                for c in citations
+                f"[{c.source_file}, p.{c.page_number}] {c.excerpt}"
+                for c in selected_citations
             ]
-            img_txt = f"\nAnalyse photo : {image_analysis.visual_summary}" if image_analysis else ""
-            prompt = (
-                "Tu es un assistant technique de maintenance industrielle. Réponds en français de façon "
-                "concise, factuelle et strictement fondée sur les sources ci-dessous, en citant le document et la page. "
-                "Ne donne aucun ordre de pilotage machine.\n"
-                f"Question : {query}{img_txt}\n\nSources :\n" + "\n".join(ctx_lines)
-            )
+            img_txt = f"\nPhoto : {image_analysis.equipment_family}" if image_analysis else ""
+
+            if followup_instruction:
+                system_prompt = (
+                    "Tu es MAINTiDOC, ingénieur pédagogue. Réexplique en français très simple et fluide, "
+                    "sans dire Bonjour. Donne une phrase claire puis 3 puces courtes en **gras** expliquant chaque "
+                    "terme technique (couple N·m = force de serrage clé dynamométrique, M16 = diamètre 16 mm, "
+                    "Classe 10.9 = solidité acier, MoS2 = graisse anti-grippage). 100% fidèle à la source."
+                )
+                user_prompt = (
+                    f"Sujet : {query}{img_txt}\n"
+                    "Source :\n" + "\n".join(ctx_lines)
+                )
+                max_tokens = 260
+            else:
+                system_prompt = (
+                    "Tu es MAINTiDOC, assistant IA expert en maintenance industrielle (style ChatGPT). "
+                    "Réponds directement en français naturel et fluide : commence par une phrase complète donnant "
+                    "la réponse principale, puis liste en 2 ou 3 puces courtes les détails utiles de la source "
+                    "(en mettant les noms des caractéristiques et valeurs clés en **gras**). "
+                    "Aucune invention, aucun ordre de pilotage machine."
+                )
+                user_prompt = (
+                    f"Question : {query}{img_txt}\n"
+                    "Source :\n" + "\n".join(ctx_lines)
+                )
+                max_tokens = 200
+
             payload = {
                 "model": OLLAMA_TEXT_MODEL,
-                "prompt": prompt,
+                "keep_alive": "30m",
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
                 "stream": False,
-                "options": {"temperature": 0.1},
+                "options": {
+                    "temperature": 0.2 if followup_instruction else 0.1,
+                    "num_ctx": 1024,
+                    "num_predict": max_tokens,
+                    "num_thread": 6,
+                },
             }
             req = urllib.request.Request(
-                f"{OLLAMA_BASE_URL.rstrip('/')}/api/generate",
+                f"{OLLAMA_BASE_URL.rstrip('/')}/api/chat",
                 data=json.dumps(payload).encode("utf-8"),
                 headers={"Content-Type": "application/json"},
                 method="POST",
             )
-            with urllib.request.urlopen(req, timeout=18.0) as resp:
+            with urllib.request.urlopen(req, timeout=25.0) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
-            ans = str(data.get("response", "")).strip()
+            ans = str((data.get("message") or {}).get("content", "")).strip()
+            if ans and not image_analysis:
+                if len(self._synthesis_cache) > 128:
+                    self._synthesis_cache.clear()
+                self._synthesis_cache[cache_key] = ans
             return ans if ans else None
         except Exception:
             return None
@@ -204,6 +261,7 @@ class MultimodalRerankedRAG:
         reranker_mode: Literal["none", "base", "finetuned"] = "finetuned",
         top_k: int = 3,
         use_ollama: bool = True,
+        followup_instruction: Optional[str] = None,
     ) -> MultimodalRAGResponse:
         """Exécute le pipeline multimodal complet et retourne un `MultimodalRAGResponse` Pydantic."""
         t0 = time.perf_counter()
@@ -213,8 +271,9 @@ class MultimodalRerankedRAG:
         if image_path is not None:
             image_analysis = self.vlm.analyze_image(image_path, user_hint=clean_q)
 
-        # Cas 1 : Photo fournie et ambiguë (sans question textuelle précise pour lever l'ambiguïté)
-        if image_analysis and image_analysis.is_ambiguous and len(clean_q) < 12:
+        # Cas 1 : Photo hors périmètre (même avec légende) ou photo ambiguë sans question précise
+        is_oos_photo = bool(image_analysis and "hors périmètre" in image_analysis.equipment_family.lower())
+        if image_analysis and image_analysis.is_ambiguous and (is_oos_photo or len(clean_q) < 12):
             clarif_msg = (
                 "L'analyse visuelle de la photographie présente une ambiguïté — "
                 + " ".join(image_analysis.clarification_questions)
@@ -242,8 +301,13 @@ class MultimodalRerankedRAG:
                 f"({' '.join(image_analysis.detected_components)})"
             )
 
-        candidates = self.retrieve_and_fuse(effective_query, image_analysis=image_analysis, candidate_k=8)
-        ranked = self.rerank(effective_query, candidates, mode=reranker_mode, top_k=top_k)
+        rerank_query = effective_query
+        if image_analysis and not image_analysis.is_ambiguous:
+            comps = ", ".join(image_analysis.detected_components)
+            rerank_query = f"{effective_query} — {image_analysis.equipment_family}" + (f" ({comps})" if comps else "")
+
+        candidates = self.retrieve_and_fuse(effective_query, image_analysis=image_analysis, candidate_k=5)
+        ranked = self.rerank(rerank_query, candidates, mode=reranker_mode, top_k=top_k)
 
         citations = [
             DocumentCitation(
@@ -284,7 +348,16 @@ class MultimodalRerankedRAG:
             )
             uncertainty_notes.append(f"Score de pertinence maximal faible ({top_score:.2f}).")
 
-        answer_text = self._try_ollama_synthesis(effective_query, citations, image_analysis) if use_ollama else None
+        answer_text = (
+            self._try_ollama_synthesis(
+                effective_query,
+                citations,
+                image_analysis,
+                followup_instruction=followup_instruction,
+            )
+            if (use_ollama and not needs_clarification)
+            else None
+        )
         if not answer_text:
             top_c = citations[0] if citations else None
             if top_c:
