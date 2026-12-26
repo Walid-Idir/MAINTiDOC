@@ -71,3 +71,18 @@ docker compose up --build
 # Avec bot Telegram (après avoir renseigné TELEGRAM_BOT_TOKEN dans .env) :
 docker compose --profile bot up --build
 ```
+
+---
+
+## 📸 Aperçu du Bot Telegram
+
+<table>
+  <tr>
+    <td align="center"><b>Q&amp;A Documentaire (Reranker v1 + Ollama)</b></td>
+    <td align="center"><b>Analyse Photo Multimodale (CLIP + Citations)</b></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="../docs/screenshots/04_telegram_rag_qa.jpg" alt="Bot Telegram — Question documentaire RAG sourcée" width="320" /></td>
+    <td align="center"><img src="../docs/screenshots/05_telegram_multimodal_vlm.jpg" alt="Bot Telegram — Analyse visuelle multimodale Transformer" width="320" /></td>
+  </tr>
+</table>

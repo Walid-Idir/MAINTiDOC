@@ -162,3 +162,15 @@ L'interface est accessible sur **`http://localhost:8501`** avec la base PostgreS
 
 ### 4. Validation Humaine Explicite (HITL), Hash SHA-256 & Approbation
 ![Validation Humaine HITL & Sécurité Cryptographique](docs/screenshots/03_validation_humaine_hitl.jpg)
+
+### 5. Bot Telegram — Q&A RAG Sourcé & Analyse Visuelle Multimodale (Partie 4)
+<table>
+  <tr>
+    <td align="center"><b>Q&amp;A Documentaire (Reranker v1 + Ollama)</b></td>
+    <td align="center"><b>Analyse Photo Multimodale (CLIP + Citations)</b></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/04_telegram_rag_qa.jpg" alt="Bot Telegram — Question documentaire RAG sourcée" width="320" /></td>
+    <td align="center"><img src="docs/screenshots/05_telegram_multimodal_vlm.jpg" alt="Bot Telegram — Analyse visuelle multimodale Transformer" width="320" /></td>
+  </tr>
+</table>
