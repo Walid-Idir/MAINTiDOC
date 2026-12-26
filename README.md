@@ -1,8 +1,10 @@
 # MAINTiDOC — Intelligence Documentaire & Maintenance Industrielle
 
-Plateforme **100 % open source et locale** combinant :
-1. **RAG multimodal** (extraction PDF, texte, tableaux Markdown, vision **CLIP 512D**, **BGE 384D**, **PostgreSQL PGVector** et **Qwen 2.5** via Ollama).
-2. **Orchestration agentique LangGraph & MCP** (consultation d'outils GMAO, génération de brouillons de tickets, **approbation humaine explicite HITL**, **RBAC**, signature `HMAC-SHA256` et **idempotence**).
+Plateforme **100 % open source et locale** en 4 incréments unifiés :
+1. **Partie 1 — Socle Documentaire & RAG Multimodal** (`PyMuPDF`, `BGE 384D`, `CLIP 512D`, **PostgreSQL PGVector**, Agent LangChain & **Qwen 2.5** via Ollama).
+2. **Partie 2 — Orchestration Agentique LangGraph & MCP** (serveur/client MCP GMAO, brouillons de tickets, **approbation humaine HITL `interrupt()`**, RBAC, signature `HMAC-SHA256` et **idempotence**).
+3. **Partie 3 — IA Multimodale, VLM & Fine-Tuning Reranker** (analyse photo VLM/CLIP avec détection d'ambiguïté, sorties structurées **Pydantic v2**, dataset vérifié `1 200` exemples, reranker multilingue fine-tuné `v1.0.0`, benchmark `nDCG@5` / `MRR@10`).
+4. **Partie 4 — Backend FastAPI, Bot Telegram, Sécurité & Déploiement** (API REST unifiée `:8000`, bot Telegram 8 commandes + boutons HITL, protection anti-injection/pilotage machine, Docker Compose, tests `pytest` & benchmark **150 scénarios**).
 
 ---
 
@@ -19,6 +21,18 @@ Plateforme **100 % open source et locale** combinant :
 - **Sécurité & Audit (`security.py` / `maintenance_db.py`) :** jeton signé **`HMAC-SHA256`** lié à l'utilisateur, son rôle **RBAC** (`supervisor`/`technician` autorisés, `viewer` refusé) et au **contenu exact (`SHA-256`)** ; anti-doublon par **idempotence** ; journal `security_audit_log`.
 - **Interface unifiée :** intégrée directement dans **`Partie 1/app.py`** via l'onglet **🛠️ Tickets & GMAO (MCP)** et le sélecteur RBAC dans la barre latérale.
 - **Documentation & Tests :** [`Partie 2/README.md`](Partie%202/README.md) • [`Partie 2/WORKFLOW_LANGGRAPH.md`](Partie%202/WORKFLOW_LANGGRAPH.md) • [`Partie 2/demo_e2e.py`](Partie%202/demo_e2e.py).
+
+### Partie 3 — IA Multimodale, VLM & Fine-Tuning Reranker
+- **VLM & Ambiguïté (`vlm_analyzer.py`) :** analyse de photographies via VLM Ollama (`qwen2.5vl:3b`) ou fallback CLIP ViT-B/32 avec contrôle qualité et demande explicite de clarification en cas d'ambiguïté.
+- **Reranker Adapté (`train_reranker.py` / `evaluate_reranker.py`) :** fine-tuning CPU de `mmarco-mMiniLMv2` sur `1 200` paires vérifiées → **`nDCG@5 = 0.9522`** (`+0.0193` vs sans reranker) et **`MRR@10 = 1.0000`** (`Top-1 = 100 %`) sur 50 requêtes hors-échantillon.
+- **Sorties Structurées Pydantic (`schemas.py` / `multimodal_rag.py`) :** citations vérifiables, confiance, notes d'incertitude et onglet intégré **🔬 VLM & Reranker**.
+- **Documentation :** [`Partie 3/README.md`](Partie%203/README.md) • [`Partie 3/reports/RAPPORT_METRIQUES.md`](Partie%203/reports/RAPPORT_METRIQUES.md).
+
+### Partie 4 — Backend FastAPI, Bot Telegram, Sécurité & Déploiement
+- **API FastAPI Unifiée (`api_server.py`) :** endpoints `/health`, `/me`, `/ask`, `/analyze`, `/equipment/{id}/history`, `/equipment/{id}/tickets`, `/tickets/draft`, `/tickets/approve`, `/tickets/cancel`, `/audit`.
+- **Bot Telegram (`telegram_bot.py`) :** commandes `/start`, `/ask`, `/analyze` (photo), `/history`, `/tickets`, `/create_ticket`, `/approve`, `/cancel` + boutons inline d'approbation humaine.
+- **Sécurité & Évaluation (`security_guard.py`, `evaluate_150_scenarios.py`) :** blocage anti-injection de prompt & interdiction de pilotage machine, RBAC par ID Telegram, rate limiting, `13/13` tests `pytest` et **`150/150` scénarios** validés.
+- **Documentation & Déploiement :** [`Partie 4/README.md`](Partie%204/README.md) • [`Partie 4/reports/RAPPORT_EVALUATION_150.md`](Partie%204/reports/RAPPORT_EVALUATION_150.md) • [`docker-compose.yml`](docker-compose.yml).
 
 ---
 
@@ -72,6 +86,26 @@ MAINTiDOC/
     ├── demo_e2e.py                 # Validation automatisée de bout en bout (7 tests)
     ├── WORKFLOW_LANGGRAPH.md       # Documentation détaillée du graphe & de la sécurité
     └── README.md                   # Guide détaillé de la Partie 2
+
+├── Partie 3/                       # 🔬 IA Multimodale, VLM & Fine-Tuning Reranker
+│   ├── vlm_analyzer.py             # Analyse photo VLM Ollama / CLIP + ambiguïté
+│   ├── schemas.py                  # Modèles Pydantic v2 (citations, incertitudes, clarification)
+│   ├── dataset_builder.py          # Dataset vérifié (1 200 exemples) + benchmark 50 req.
+│   ├── train_reranker.py           # Fine-tuning CPU mmarco-mMiniLMv2 + model_card.json
+│   ├── evaluate_reranker.py        # Benchmark comparatif nDCG@5 / MRR@10
+│   ├── multimodal_rag.py           # Fusion RRF + Reranker switchable + Pydantic
+│   ├── ui_multimodal.py            # Onglet VLM & Reranker intégré dans app.py
+│   ├── test_multimodal_e2e.py      # Suite de validation E2E (5 scénarios)
+│   └── reports/                    # RAPPORT_METRIQUES.md & metrics_comparison.json
+│
+└── Partie 4/                       # 🤖 Backend FastAPI, Bot Telegram, Sécurité & Eval
+    ├── api_server.py               # API FastAPI unifiée (:8000 / Swagger /docs)
+    ├── telegram_bot.py             # Bot Telegram 8 commandes + boutons HITL
+    ├── security_guard.py           # Anti-injection prompt, anti-pilotage, RBAC, rate limit
+    ├── partie4_config.py           # Versionnage prompts/modèles & mapping Telegram IDs
+    ├── evaluate_150_scenarios.py   # Benchmark 150 scénarios (latence, sécurité, RAM)
+    ├── tests/                      # Suite pytest sécurité & intégration (13 tests)
+    └── reports/                    # RAPPORT_EVALUATION_150.md & JSON
 ```
 
 ---

@@ -1,3 +1,4 @@
+# --- Partie 1 : RAG Multimodal & PGVector ---
 llama-index>=0.10.0
 llama-index-vector-stores-postgres
 llama-index-embeddings-huggingface
@@ -10,7 +11,25 @@ psycopg2-binary>=2.9.0
 pymupdf>=1.24.0
 torch>=2.0.0
 transformers>=4.40.0
+sentence-transformers>=3.0.0
 pillow>=10.0.0
 streamlit>=1.30.0
 reportlab>=4.0.0
 
+# --- Partie 2 : Orchestration LangGraph & MCP ---
+langgraph>=0.2.0
+mcp>=2.0.0
+
+# --- Partie 3 : Reranker Fine-Tuning & Évaluation ---
+scikit-learn>=1.4.0
+numpy>=1.26.0
+pydantic>=2.7.0
+
+# --- Partie 4 : Backend FastAPI, Bot Telegram, Tests & Monitoring ---
+fastapi>=0.115.0
+uvicorn>=0.30.0
+httpx>=0.27.0
+python-multipart>=0.0.9
+python-telegram-bot>=21.0
+pytest>=8.0.0
+psutil>=6.0.0

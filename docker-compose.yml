@@ -1,32 +1,62 @@
 # =============================================================================
-# MAINTiDOC - Orchestration Docker Compose Multi-Conteneurs
+# MAINTiDOC Enterprise — Orchestration Docker Compose Complète (Livrable L4.3)
+# Services :
+#   1. pgvector     : PostgreSQL 16 + PGVector (port 5432)
+#   2. api          : Backend FastAPI unifié (port 8000 — RAG + VLM/Reranker + LangGraph/MCP)
+#   3. app          : Interface Web Streamlit unifiée (port 8501)
+#   4. telegram-bot : Bot Telegram connecté à FastAPI (profil optionnel `--profile bot`)
 # =============================================================================
 services:
-  # ---------------------------------------------------------------------------
-  # 1. Base PostgreSQL avec Extension PGVector native
-  # ---------------------------------------------------------------------------
   pgvector:
     image: pgvector/pgvector:pg16
     container_name: maintidoc-pgvector
     restart: unless-stopped
     environment:
-      POSTGRES_DB: docdb
-      POSTGRES_USER: docuser
-      POSTGRES_PASSWORD: docpass
+      POSTGRES_DB: ${PG_DB:-docdb}
+      POSTGRES_USER: ${PG_USER:-docuser}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-docpass}
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./Partie 1/schema_pgvector.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U docuser -d docdb"]
+      test: ["CMD-SHELL", "pg_isready -U ${PG_USER:-docuser} -d ${PG_DB:-docdb}"]
       interval: 5s
       timeout: 5s
       retries: 5
 
-  # ---------------------------------------------------------------------------
-  # 2. Application Web Streamlit & RAG Agentique
-  # ---------------------------------------------------------------------------
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: maintidoc-api
+    restart: unless-stopped
+    command: ["python", "-m", "uvicorn", "api_server:app", "--app-dir", "Partie 4", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "8000:8000"
+    environment:
+      PG_HOST: pgvector
+      PG_PORT: 5432
+      PG_USER: ${PG_USER:-docuser}
+      PG_PASSWORD: ${PG_PASSWORD:-docpass}
+      PG_DB: ${PG_DB:-docdb}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:1.5b}
+      MAINTIDOC_APPROVAL_SECRET: ${MAINTIDOC_APPROVAL_SECRET:-maintidoc-docker-hmac-secret}
+      TELEGRAM_ADMIN_ID: ${TELEGRAM_ADMIN_ID:-}
+      TELEGRAM_IDENTITY_MAP: ${TELEGRAM_IDENTITY_MAP:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      pgvector:
+        condition: service_healthy
+
   app:
     build:
       context: .
@@ -38,15 +68,34 @@ services:
     environment:
       PG_HOST: pgvector
       PG_PORT: 5432
-      PG_USER: docuser
-      PG_PASSWORD: docpass
-      PG_DB: docdb
-      OLLAMA_BASE_URL: http://host.docker.internal:11434
-      OLLAMA_MODEL: qwen2.5:1.5b
+      PG_USER: ${PG_USER:-docuser}
+      PG_PASSWORD: ${PG_PASSWORD:-docpass}
+      PG_DB: ${PG_DB:-docdb}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:1.5b}
+      MAINTIDOC_API_URL: http://api:8000
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
       pgvector:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+
+  telegram-bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: maintidoc-telegram-bot
+    profiles: ["bot"]
+    restart: unless-stopped
+    command: ["python", "Partie 4/telegram_bot.py"]
+    environment:
+      MAINTIDOC_API_URL: http://api:8000
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_ADMIN_ID: ${TELEGRAM_ADMIN_ID:-}
+    depends_on:
+      api:
         condition: service_healthy
 
 volumes:
